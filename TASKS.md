@@ -11,9 +11,7 @@ PR rules: branch from `develop`, PR into `develop` (never `main`), CI green, rev
 ## Ready (state Todo)
 | Code | Plane | Title | Owner | Target |
 |---|---|---|---|---|
-| B-05 | INTERNSHIP-24 | Object storage adapter and project assets (+ `PATCH logo_asset_id`, contract 2026-11-02) | Vinay | Week 2 |
 | B-06 | INTERNSHIP-25 | Sources API | Vinay | Week 2 |
-| F-06 | INTERNSHIP-51 | Sources | Priya | Week 2 |
 
 ## Backlog — slice 1
 | Code | Plane | Title | Owner | Week |
@@ -52,11 +50,11 @@ PR rules: branch from `develop`, PR into `develop` (never `main`), CI green, rev
 | F-14 | INTERNSHIP-59 | [Slice 2+] Figures: screenshots as numbered figures | Priya |
 
 ## In Progress
-- B-05 Object storage adapter and project assets (Vinay) — next after B-03a.
-- F-06 Sources (Priya) — implementation plan in progress.
+(none — both open tickets are in review)
 
 ## In Review
-(none)
+- B-05 Object storage adapter and project assets — PR #19 (Vinay). Changes requested 2026-11-16: 10 MB cap + `ASSET_TOO_LARGE`, `SIZE_MISMATCH` head check and PNG/JPEG format check on `complete`, regenerate OpenAPI + frontend types, add the `ForeignKey` to `Project.logo_asset_id` (autogenerate drift). Contract amended 2026-11-16.
+- F-06 Sources — PR #20 (Priya). Changes requested 2026-11-16: watch jobs independent of source status and recover them after reload (`trackJobCreation`, `GET /projects/{id}/jobs?active=true`), design tokens instead of raw Tailwind palette (repeat of F-05 finding), `useNavigate` instead of `window.location`, match `ApiError.code` not message text.
 
 ## Blocked
 - Embedding provider and vector dimension (founder decision D-4) — blocks B-10 beyond FakeProvider.

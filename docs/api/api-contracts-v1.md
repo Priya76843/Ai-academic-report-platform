@@ -95,8 +95,8 @@ Job             see §1.2
 | `GET /projects/{id}` | → Project | 404 |
 | `PATCH /projects/{id}` | partial `{title?, topic?, description?, target_pages?, citation_style?, details?, logo_asset_id?}`; `details.students` replaced whole, never normalised; `logo_asset_id` must be a READY `LOGO` asset of this project (null clears it) → Project | 404, 422 `ASSET_NOT_READY` |
 | `DELETE /projects/{id}` | → 204 soft delete; derived data removal is a job (S2) | 404 |
-| `POST /projects/{id}/assets` | `{asset_type, filename, mime_type, size_bytes}` → 201 `{asset, upload: {url, method: "PUT", headers, expires_at}}` | 422 `UNSUPPORTED_TYPE`, `IMAGE_TOO_SMALL` |
-| `POST /projects/{id}/assets/{aid}/complete` | → 200 Asset (dimensions verified) | 409 `OBJECT_NOT_FOUND` |
+| `POST /projects/{id}/assets` | `{asset_type, filename, mime_type, size_bytes}` → 201 `{asset, upload: {url, method: "PUT", headers, expires_at}}`; LOGO accepts `image/png`, `image/jpeg` up to 10 MB | 422 `UNSUPPORTED_TYPE`, `ASSET_TOO_LARGE` |
+| `POST /projects/{id}/assets/{aid}/complete` | → 200 Asset. Verifies, in this order: object exists, stored size equals declared `size_bytes`, decoded format is PNG/JPEG, dimensions ≥ 300×300 | 409 `OBJECT_NOT_FOUND`, `SIZE_MISMATCH`; 422 `UNSUPPORTED_TYPE`, `IMAGE_TOO_SMALL` |
 | `GET /assets/{aid}/url` | → `{url, expires_at}` signed, short-lived | 404 |
 | `GET /projects/{id}/sources` | → SourcesList | |
 | `POST /projects/{id}/sources` | `{source_type, filename?, mime_type?, size_bytes?, url?, label?}` → 201 `{source, upload?}`; PAPER_LINK has no upload and enqueues `resolve_link` (S2) | 422 `UNSUPPORTED_TYPE`, `SOURCE_TOO_LARGE` (25 MB PDF, 50 MB ZIP, 10 MB image), `NESTED_ARCHIVE` |
@@ -170,6 +170,7 @@ Section content is a Markdown string using only: paragraphs, `##`/`###` headings
 
 | Date | Change |
 |---|---|
+| 2026-11-16 | From the B-05 review (PR #19): logo uploads capped at 10 MB with 422 `ASSET_TOO_LARGE` on create; `complete` checks stored size (409 `SIZE_MISMATCH`) and decoded format (422 `UNSUPPORTED_TYPE`) before reading the image; `IMAGE_TOO_SMALL` moved to the `complete` row, where dimensions are actually known. |
 | 2026-11-02 | From the F-05 review: `PATCH /projects/{id}` accepts `logo_asset_id` (READY `LOGO` asset of the project, 422 `ASSET_NOT_READY`) so the uploaded logo is attached to the project. Backend: B-05. |
 | 2026-10-27 | From the B-03 / F-02 reviews: `Idempotency-Key` required on project create with `IDEMPOTENCY_KEY_REUSED`; `GET /projects/{id}/jobs` added for the jobs tray; `semester` typed as int; organisations recorded as a data-model decision (B-03a). |
 | 2026-10-21 | Auth rows clarified from PR #4 review: password policy 10–128 at registration only; login rate limit keyed by email and IP, fail-open; logout idempotent (204, never 401). |

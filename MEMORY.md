@@ -5,7 +5,7 @@ Read with CLAUDE.md at the start of every session. Replace outdated facts; do no
 # Current Product State
 AI Project Documentation Platform (working name; folder/repo `acamedia-builder`). MVP = project reports and seminar reports for Indian engineering students. Positioning: evidence-grounded documentation that understands the student's real project, never "AI report generator". Commercial goal: 10 pilot users → 100 paying → ₹10 lakh.
 
-Status 2026-11-06: foundation, auth, projects, organisations, jobs framework and the frontend screens through Setup (F-05) are merged on `develop`. Nothing is deployed. Slice 1 cycle ends 2026-11-14; the team is ~2 weeks behind the original dates (re-baseline to 11-28 recommended, founder decision pending). Next: assets (B-05), sources (B-06 / F-06).
+Status 2026-11-16: foundation, auth, projects, organisations, jobs framework and the frontend screens through Setup (F-05) are merged on `develop`. Nothing is deployed. B-05 assets (PR #19) and F-06 sources (PR #20) are open with changes requested on 2026-11-16 (see TASKS.md In Review). Slice 1 cycle ended 2026-11-14 without a re-baseline decision; the team is ~2 weeks behind (re-baseline to 11-28 recommended, founder decision pending). Next after those two: B-06 sources API.
 
 # Go-to-market (decided 2026-10-27)
 Two zero-engineering tests run in parallel until 2026-11-30: (1) student ₹499 pre-orders for the April season, pass ≥25; (2) project-centre pilots at ₹15,000 advance, pass ≥3 of 20 calls. Whichever produces advance payment decides the channel. Product unchanged either way. Engineering consequence: organisations in the data model (B-03a, merged 2026-11-06 as PR #17). Full reasoning: `docs/planning/2026-10-27-go-to-market-tests.md`.
@@ -49,6 +49,8 @@ Plane board (workspace `ironhawks-tech`, project Internship) is the live board; 
 - Vinay: twice a green suite hid a runtime defect (rate limiter, class-decorated Celery tasks). Require a test that exercises the registered/real object, not the class behind it. Fixed well on re-review.
 - Priya: ships tests with acceptance criteria and sanitised redirects unasked; recurring issues are UTF-8 BOMs from her editor (CI now rejects them), PRs opened against `main`, and stacked branches not rebased after squash merges.
 - Squash-merging a stacked PR makes the next PR in the stack conflict; the fix is `git rebase --onto origin/develop <old-base-sha>`.
+- Upload endpoints (B-05 review): LocalStack does not enforce the signed `Content-Length`, so declared sizes mean nothing locally; require a size cap on create and a `head()` size check on complete, and never read a whole untrusted object into the API process without both. Pillow accepts any decodable format, so check `image.format` too.
+- Frontend pages must not encode the mock's state transitions (F-06 review): watch jobs via the registry and `GET /projects/{id}/jobs?active=true`, not via the resource status the mock happens to set.
 
 # Known Issues / Risks
 - Repo lives inside iCloud Drive (founder's convention for all ironhawks repos). Keep `node_modules`, `.venv`, caches ignored; never commit from a half-synced state.
