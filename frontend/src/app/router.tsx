@@ -6,6 +6,7 @@ import { ProjectsPage } from "@/features/projects/ProjectsPage";
 import { NewProjectPage } from "@/features/projects/NewProjectPage";
 import { ReportDetailsPage } from "@/features/projects/ReportDetailsPage";
 import { Placeholder } from "@/features/projects/Placeholder";
+import { SourcesPage } from "@/features/projects/SourcesPage";
 
 export const router = createBrowserRouter([
   {
@@ -40,7 +41,7 @@ export const router = createBrowserRouter([
           },
           {
             path: "/projects/:projectId/sources",
-            element: <Placeholder screen="Sources" ticket="F-06" />,
+            element: <SourcesPage />,
           },
           {
             path: "/projects/:projectId/plan",
