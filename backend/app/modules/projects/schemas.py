@@ -55,6 +55,7 @@ class ProjectPatch(BaseModel):
     target_pages: int | None = Field(default=None, ge=10, le=300)
     citation_style: CitationStyle | None = None
     details: ProjectDetails | None = Field(default=None)
+    logo_asset_id: uuid.UUID | None = None
 
     @model_validator(mode="before")
     @classmethod

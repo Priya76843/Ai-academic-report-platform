@@ -1,10 +1,12 @@
 """S3-compatible implementation: LocalStack locally, AWS S3 or any compatible service in production."""
 
+from io import BytesIO
 from typing import Any
 
 import boto3
 from botocore.config import Config
 from botocore.exceptions import ClientError
+from PIL import Image, UnidentifiedImageError
 
 from app.core.config import get_settings
 from app.modules.storage.adapter import ObjectInfo, PresignedUpload
@@ -46,6 +48,36 @@ class S3Storage:
                 return None
             raise
         return ObjectInfo(key=key, size=int(r["ContentLength"]), content_type=r.get("ContentType"))
+
+    def image_dimensions(self, key: str) -> tuple[int, int, str] | None:
+        try:
+            response = self.client.get_object(
+                Bucket=self.bucket,
+                Key=key,
+            )
+        except ClientError as e:
+            if e.response.get("Error", {}).get("Code") in (
+                "404",
+                "NoSuchKey",
+                "NotFound",
+            ):
+                return None
+            raise
+
+        body = response["Body"]
+        try:
+            image_data = body.read()
+        finally:
+            body.close()
+
+        with Image.open(BytesIO(image_data)) as image:
+            image_format = image.format
+            if image_format is None:
+                raise UnidentifiedImageError("Unable to determine image format.")
+            image.verify()
+
+        with Image.open(BytesIO(image_data)) as image:
+            return image.width, image.height, image_format
 
     def delete(self, key: str) -> None:
         self.client.delete_object(Bucket=self.bucket, Key=key)

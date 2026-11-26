@@ -1,4 +1,8 @@
 import uuid
+from io import BytesIO
+
+import pytest
+from PIL import Image, UnidentifiedImageError
 
 from app.core.security import hash_password, hash_token, new_session_token, verify_password
 from app.modules.storage.adapter import asset_key, source_key
@@ -31,3 +35,22 @@ def test_fake_storage_flow():
     assert info and info.size == 3
     s.delete("k")
     assert s.head("k") is None
+
+
+def test_fake_storage_reads_image_dimensions():
+    storage = FakeStorage()
+
+    buffer = BytesIO()
+    Image.new("RGB", (400, 350), color="white").save(buffer, format="PNG")
+
+    storage.put("logo.png", buffer.getvalue(), "image/png")
+
+    assert storage.image_dimensions("logo.png") == (400, 350, "PNG")
+
+
+def test_fake_storage_rejects_invalid_image():
+    storage = FakeStorage()
+    storage.put("invalid.png", b"not-an-image", "image/png")
+
+    with pytest.raises(UnidentifiedImageError):
+        storage.image_dimensions("invalid.png")

@@ -1,5 +1,9 @@
 """In-memory storage for unit tests. `put()` simulates the browser's PUT."""
 
+from io import BytesIO
+
+from PIL import Image, UnidentifiedImageError
+
 from app.modules.storage.adapter import ObjectInfo, PresignedUpload
 
 
@@ -25,6 +29,21 @@ class FakeStorage:
             return None
         data, ct = self.objects[key]
         return ObjectInfo(key=key, size=len(data), content_type=ct)
+
+    def image_dimensions(self, key: str) -> tuple[int, int, str] | None:
+        if key not in self.objects:
+            return None
+
+        data, _ = self.objects[key]
+
+        with Image.open(BytesIO(data)) as image:
+            image_format = image.format
+            if image_format is None:
+                raise UnidentifiedImageError("Unable to determine image format.")
+            image.verify()
+
+        with Image.open(BytesIO(data)) as image:
+            return image.width, image.height, image_format
 
     def delete(self, key: str) -> None:
         self.objects.pop(key, None)

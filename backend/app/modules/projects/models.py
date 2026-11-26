@@ -29,5 +29,14 @@ class Project(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     citation_style: Mapped[str | None] = mapped_column(String(16), nullable=True)
     status: Mapped[str] = mapped_column(String(32), nullable=False, default=ProjectStatus.DRAFT.value)
     details: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)  # contract §3 ProjectDetails
-    logo_asset_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    logo_asset_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey(
+            "assets.id",
+            ondelete="SET NULL",
+            name="fk_projects_logo_asset_id_assets",
+            use_alter=True,
+        ),
+        nullable=True,
+    )
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

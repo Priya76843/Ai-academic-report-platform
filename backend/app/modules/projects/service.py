@@ -7,7 +7,9 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app.core.exceptions import ConflictError
+from app.core.exceptions import ConflictError, ValidationFailedError
+from app.modules.assets.enums import AssetStatus, AssetType
+from app.modules.assets.models import Asset
 from app.modules.organizations.enums import OrganizationKind, OrganizationRole
 from app.modules.organizations.models import Organization, OrganizationMember
 from app.modules.projects.enums import CitationStyle, ProjectStatus, ReportType
@@ -235,6 +237,22 @@ def update_project(
     data: ProjectPatch,
 ) -> Project:
     update = data.model_dump(exclude_unset=True)
+
+    if "logo_asset_id" in update and update["logo_asset_id"] is not None:
+        asset = db.execute(
+            select(Asset).where(
+                Asset.id == update["logo_asset_id"],
+                Asset.project_id == project.id,
+                Asset.asset_type == AssetType.LOGO.value,
+                Asset.status == AssetStatus.READY.value,
+            )
+        ).scalar_one_or_none()
+
+        if asset is None:
+            raise ValidationFailedError(
+                "Logo must be a READY LOGO asset belonging to this project.",
+                code="ASSET_NOT_READY",
+            )
 
     for field, value in update.items():
         if field == "details":
