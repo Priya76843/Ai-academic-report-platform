@@ -123,7 +123,7 @@ Job             see §1.2
 | `GET /projects/{id}/exports` | → list of Export | |
 | `GET /exports/{eid}/download` | → `{url, expires_at}` fetched at click time | 404, 409 `EXPORT_NOT_READY` |
 | `GET /jobs/{jid}` | → Job | 404 |
-| `GET /projects/{id}/jobs?active=true` | → `{items: Job[]}` for the project, newest first; `active=true` returns only QUEUED / RUNNING / RETRYING. Feeds the jobs tray after a page refresh | |
+| `GET /projects/{id}/jobs?active=true` | → `Job[]` (bare array, as implemented in B-04 and consumed by F-06) for the project, newest first; `active=true` returns only QUEUED / RUNNING / RETRYING. Feeds the jobs tray after a page refresh | |
 | `GET /projects/{id}/usage` | → `{total_estimated_cost_inr, by_job_type: {…}, events: [{job_id, model, input_tokens, output_tokens, estimated_cost_inr, created_at}]}` | |
 | `GET /health` | → `{status: "ok", version}` | |
 
@@ -170,6 +170,7 @@ Section content is a Markdown string using only: paragraphs, `##`/`###` headings
 
 | Date | Change |
 |---|---|
+| 2026-11-26 | `GET /projects/{id}/jobs` documented as a bare `Job[]`, matching the merged B-04 backend and the F-06 frontend (PR #20); the earlier `{items}` wording was never implemented. |
 | 2026-11-16 | From the B-05 review (PR #19): logo uploads capped at 10 MB with 422 `ASSET_TOO_LARGE` on create; `complete` checks stored size (409 `SIZE_MISMATCH`) and decoded format (422 `UNSUPPORTED_TYPE`) before reading the image; `IMAGE_TOO_SMALL` moved to the `complete` row, where dimensions are actually known. |
 | 2026-11-02 | From the F-05 review: `PATCH /projects/{id}` accepts `logo_asset_id` (READY `LOGO` asset of the project, 422 `ASSET_NOT_READY`) so the uploaded logo is attached to the project. Backend: B-05. |
 | 2026-10-27 | From the B-03 / F-02 reviews: `Idempotency-Key` required on project create with `IDEMPOTENCY_KEY_REUSED`; `GET /projects/{id}/jobs` added for the jobs tray; `semester` typed as int; organisations recorded as a data-model decision (B-03a). |

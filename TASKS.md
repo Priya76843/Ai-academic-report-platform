@@ -50,11 +50,11 @@ PR rules: branch from `develop`, PR into `develop` (never `main`), CI green, rev
 | F-14 | INTERNSHIP-59 | [Slice 2+] Figures: screenshots as numbered figures | Priya |
 
 ## In Progress
-(none — both open tickets are in review)
+- B-06 Sources API (Vinay) — next; F-06 is merged against mocks and waits for it.
+- F-07 Report plan (Priya) — next; also attach the logo in F-05 via `PATCH logo_asset_id` now that B-05 is merged.
 
 ## In Review
-- B-05 Object storage adapter and project assets — PR #19 (Vinay). Changes requested 2026-11-16: 10 MB cap + `ASSET_TOO_LARGE`, `SIZE_MISMATCH` head check and PNG/JPEG format check on `complete`, regenerate OpenAPI + frontend types, add the `ForeignKey` to `Project.logo_asset_id` (autogenerate drift). Contract amended 2026-11-16.
-- F-06 Sources — PR #20 (Priya). Changes requested 2026-11-16: watch jobs independent of source status and recover them after reload (`trackJobCreation`, `GET /projects/{id}/jobs?active=true`), design tokens instead of raw Tailwind palette (repeat of F-05 finding), `useNavigate` instead of `window.location`, match `ApiError.code` not message text.
+(none)
 
 ## Blocked
 - Embedding provider and vector dimension (founder decision D-4) — blocks B-10 beyond FakeProvider.
@@ -77,12 +77,18 @@ PR rules: branch from `develop`, PR into `develop` (never `main`), CI green, rev
 | F-05 Setup — report details | #15 | 2026-11-06 |
 | Housekeeping: contract `logo_asset_id`, CI BOM guard | #16 | 2026-11-02 |
 | B-03a Organisations and membership-based ownership | #17 | 2026-11-06 |
+| B-05 Object storage adapter, project assets, `PATCH logo_asset_id` | #19 | 2026-11-26 |
+| F-06 Sources and evidence (mock-backed; real ingestion needs B-06) | #20 | 2026-11-26 |
 | Onboarding INTERNSHIP-1, 2, 3 | — | — |
 
 ## Follow-ups (small, no ticket)
 - Backend: `app/db/models.py` should import `OperationReceipt` from `jobs.models`, not `jobs.idempotency` (LOW, from PR #11).
 - Backend (from PR #17): the membership predicate is written three times (`deps`, `jobs.get_job`, `projects.list_projects`); extract one `user_organization_ids(user_id)` subquery. `conftest.py` re-implements personal-organisation creation; extract `create_personal_organization(db, user)`.
-- Frontend (from PR #15): once B-05 lands, send `logo_asset_id` in the Setup save PATCH and preview the existing logo via `GET /assets/{aid}/url`.
+- Frontend (from PR #15): B-05 is merged — send `logo_asset_id` in the Setup save PATCH and preview the existing logo via `GET /assets/{aid}/url`.
 - Frontend: add a Playwright/MSW smoke for register → login → create project against the real backend (part of F-10).
+- Backend (from PR #19): `get_asset_url` is the fourth copy of the membership predicate and uses a lazy import to dodge a cycle; fold into the `user_organization_ids()` extraction above. `create_asset` commits the PENDING row before presigning (orphan on presign failure). No cleanup of PENDING assets or replaced logos yet.
+- Backend (from PR #19): the `use_alter` FK on `projects.logo_asset_id` makes `drop_all` fail once on a local `*_test` database created before #19 — drop and recreate `acamedia_test`. Add this to `docs/runbooks/local-setup.md` when it is next touched.
+- Contract (2026-11-26): `GET /projects/{id}/jobs` returns a bare `Job[]` in B-04 and F-06; the contract row was corrected to match rather than changing two merged implementations.
+- Frontend (from PR #20): `SourcesPage.tsx` is 770 lines; split the source card and the upload panel when F-07 touches it. Consider deleting the `UPLOAD_PENDING` source when a PUT is cancelled or fails.
 
-_Regenerated 2026-11-06 after merging #15 and #17. Previous tickets 4–18 archived in `docs/reviews/plane-backup-2026-10-06.json`._
+_Regenerated 2026-11-26 after merging #19 and #20. Previous tickets 4–18 archived in `docs/reviews/plane-backup-2026-10-06.json`._

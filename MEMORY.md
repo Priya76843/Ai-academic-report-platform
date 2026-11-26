@@ -5,7 +5,7 @@ Read with CLAUDE.md at the start of every session. Replace outdated facts; do no
 # Current Product State
 AI Project Documentation Platform (working name; folder/repo `acamedia-builder`). MVP = project reports and seminar reports for Indian engineering students. Positioning: evidence-grounded documentation that understands the student's real project, never "AI report generator". Commercial goal: 10 pilot users → 100 paying → ₹10 lakh.
 
-Status 2026-11-16: foundation, auth, projects, organisations, jobs framework and the frontend screens through Setup (F-05) are merged on `develop`. Nothing is deployed. B-05 assets (PR #19) and F-06 sources (PR #20) are open with changes requested on 2026-11-16 (see TASKS.md In Review). Slice 1 cycle ended 2026-11-14 without a re-baseline decision; the team is ~2 weeks behind (re-baseline to 11-28 recommended, founder decision pending). Next after those two: B-06 sources API.
+Status 2026-11-26: foundation, auth, projects, organisations, jobs framework, assets (B-05) and the frontend screens through Sources (F-06, mock-backed) are merged on `develop`. Nothing is deployed. Slice 1 cycle ended 2026-11-14 without a re-baseline decision; the team is ~3 weeks behind the original plan (founder decision pending). Next: B-06 sources API (Vinay), F-07 report plan + logo attach in F-05 (Priya).
 
 # Go-to-market (decided 2026-10-27)
 Two zero-engineering tests run in parallel until 2026-11-30: (1) student ₹499 pre-orders for the April season, pass ≥25; (2) project-centre pilots at ₹15,000 advance, pass ≥3 of 20 calls. Whichever produces advance payment decides the channel. Product unchanged either way. Engineering consequence: organisations in the data model (B-03a, merged 2026-11-06 as PR #17). Full reasoning: `docs/planning/2026-10-27-go-to-market-tests.md`.
@@ -34,13 +34,13 @@ Two zero-engineering tests run in parallel until 2026-11-30: (1) student ₹499 
 - Interactive product walkthrough (all screens, states, per-screen backend notes): Claude artifact "Slice One Walkthrough".
 
 # Backend Status (develop, 2026-11-02)
-Merged: foundation scaffold; B-02 auth (register/login/logout/me, sessions, rate limit); B-03 projects (CRUD, soft delete, `Idempotency-Key` on create, `details` JSONB, `semester` int, list ordered by `updated_at`); B-03a organisations and membership ownership; B-04 jobs framework (`BaseJobTask`, resource locks, operation receipts, `GET /jobs/{id}`, `GET /projects/{id}/jobs?active=`). Placeholder `noop` tasks on the three queues. LLM gateway + FakeProvider + prompt loader from the scaffold. 117 backend tests, CI green. `docs/api/openapi.json` and `frontend/src/lib/api/generated.ts` regenerated 2026-11-03. Next: B-05 (assets incl. `PATCH logo_asset_id`), B-06.
+Merged: foundation scaffold; B-02 auth (register/login/logout/me, sessions, rate limit); B-03 projects (CRUD, soft delete, `Idempotency-Key` on create, `details` JSONB, `semester` int, list ordered by `updated_at`); B-03a organisations and membership ownership; B-04 jobs framework (`BaseJobTask`, resource locks, operation receipts, `GET /jobs/{id}`, `GET /projects/{id}/jobs?active=`). B-05 assets (`POST /projects/{id}/assets` presigned PUT, `complete` with size/format/dimension checks, `GET /assets/{aid}/url`, `PATCH logo_asset_id`; Pillow added; `StorageAdapter.image_dimensions`). Placeholder `noop` tasks on the three queues. LLM gateway + FakeProvider + prompt loader from the scaffold. 131 backend tests, CI green. `docs/api/openapi.json` and `frontend/src/lib/api/generated.ts` regenerated 2026-11-18. Next: B-06 sources API.
 
 # Frontend Status (develop, 2026-11-02)
-Merged: F-01 mocks (MSW, contract-coverage test), F-02 app shell (step states, jobs tray on a local registry — backend endpoint now exists, wire it), F-03 auth (sign in/register, `RequireAuth`, safe redirect), F-04 projects list + new project, F-05 Setup report details (form, students, logo three-step upload on mocks, required-details warnings, 8 page tests). Logo is uploaded but not yet attached to the project (needs B-05). Next: F-06 sources. Mock-first; `VITE_API_MODE=real` switches to the backend through the Vite proxy.
+Merged: F-01 mocks (MSW, contract-coverage test), F-02 app shell (step states, jobs tray on a local registry — backend endpoint now exists, wire it), F-03 auth (sign in/register, `RequireAuth`, safe redirect), F-04 projects list + new project, F-05 Setup report details (form, students, logo three-step upload on mocks, required-details warnings, 8 page tests). F-06 Sources (template select, PDF upload with progress/cancel, seven statuses, job watchers restored from `GET /projects/{id}/jobs?active=true`, 14 page tests). Logo attach in F-05 still to be wired now that B-05 exists. Next: F-07 report plan. Mock-first; `VITE_API_MODE=real` switches to the backend through the Vite proxy.
 
 # Database Status
-Migrations: `0001_foundation` (users, sessions, projects, jobs, `vector` extension) → `ced36758c0a8` (project_idempotency_keys) → `e3dc2e76cfc3` (operation_receipts) → `f3c6a9329cb8` (organizations, organization_members, projects.organization_id with backfill of one STUDENT org per user). Local Postgres on host port 5433 (5432 is taken on the founder's machine). Vector dimension fixed when D-4 is decided (B-10).
+Migrations: `0001_foundation` (users, sessions, projects, jobs, `vector` extension) → `ced36758c0a8` (project_idempotency_keys) → `e3dc2e76cfc3` (operation_receipts) → `f3c6a9329cb8` (organizations, organization_members, projects.organization_id with backfill of one STUDENT org per user) → `fc89acd396f7` (assets; `projects.logo_asset_id` FK ON DELETE SET NULL, `use_alter` on the model). Local Postgres on host port 5433 (5432 is taken on the founder's machine). Vector dimension fixed when D-4 is decided (B-10).
 
 # Task Tracking
 Plane board (workspace `ironhawks-tech`, project Internship) is the live board; `TASKS.md` is the index. 44 tickets (B-01..B-26, B-03a, F-01..F-14). Cycle "Slice 1 — vertical slice" 2026-10-06 → 2026-11-14.
@@ -66,7 +66,7 @@ Plane board (workspace `ironhawks-tech`, project Internship) is the live board; 
 - Project status recompute is a stub (always DRAFT) until sources/sections land.
 
 # Next Priorities
-1. Vinay: B-05 (assets, incl. `PATCH logo_asset_id`) → B-06 (sources) → B-07 golden fixture.
-2. Priya: F-06 sources; verify F-03/F-05 against the real backend; wire the jobs tray to `GET /projects/{id}/jobs?active=true`.
+1. Vinay: B-06 (sources API, `ingest_pdf` job) → B-07 golden fixture.
+2. Priya: F-07 report plan; attach the logo in F-05 (`PATCH logo_asset_id`, preview via `GET /assets/{aid}/url`); verify F-05/F-06 against the real backend once B-06 lands.
 3. Founder: D-4 embeddings decision; decide on the one-week re-baseline; rotate the Plane API token that was pasted in chat.
 4. Write ADR-001..012 files into `docs/decisions/` from plan §7; golden project fixture (B-07).
