@@ -5,7 +5,11 @@ Read with CLAUDE.md at the start of every session. Replace outdated facts; do no
 # Current Product State
 AI Project Documentation Platform (working name; folder/repo `acamedia-builder`). MVP = project reports and seminar reports for Indian engineering students. Positioning: evidence-grounded documentation that understands the student's real project, never "AI report generator". Commercial goal: 10 pilot users → 100 paying → ₹10 lakh.
 
-Status 2026-11-26: foundation, auth, projects, organisations, jobs framework, assets (B-05) and the frontend screens through Sources (F-06, mock-backed) are merged on `develop`. Nothing is deployed. Slice 1 cycle ended 2026-11-14 without a re-baseline decision; the team is ~3 weeks behind the original plan (founder decision pending). Next: B-06 sources API (Vinay), F-07 report plan + logo attach in F-05 (Priya).
+Status 2026-11-26: foundation, auth, projects, organisations, jobs framework, assets (B-05) and the frontend screens through Sources (F-06, mock-backed) are merged on `develop`. **Staging is live since 2026-11-27** (ADR-009): `https://acamedia-web-black.vercel.app`
+(Vercel, `/api` rewritten to Railway) → `https://api-production-11a56f37.up.railway.app` (Railway project `acamedia`:
+api, worker, pgvector Postgres, Redis) → S3 `acamedia-staging` (ap-south-1). Auto-deploys from `develop`; runbook
+`docs/runbooks/deploy-staging.md`. Smoke test passed end to end (register with Secure cookie, project, logo PUT to S3,
+complete, attach, signed GET). Slice 1 cycle ended 2026-11-14 without a re-baseline decision; the team is ~3 weeks behind the original plan (founder decision pending). Next: B-06 sources API (Vinay), F-07 report plan + logo attach in F-05 (Priya).
 
 # Go-to-market (decided 2026-10-27)
 Two zero-engineering tests run in parallel until 2026-11-30: (1) student ₹499 pre-orders for the April season, pass ≥25; (2) project-centre pilots at ₹15,000 advance, pass ≥3 of 20 calls. Whichever produces advance payment decides the channel. Product unchanged either way. Engineering consequence: organisations in the data model (B-03a, merged 2026-11-06 as PR #17). Full reasoning: `docs/planning/2026-10-27-go-to-market-tests.md`.

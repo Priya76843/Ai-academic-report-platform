@@ -79,6 +79,7 @@ PR rules: branch from `develop`, PR into `develop` (never `main`), CI green, rev
 | B-03a Organisations and membership-based ownership | #17 | 2026-11-06 |
 | B-05 Object storage adapter, project assets, `PATCH logo_asset_id` | #19 | 2026-11-26 |
 | F-06 Sources and evidence (mock-backed; real ingestion needs B-06) | #20 | 2026-11-26 |
+| Staging deployment: Vercel + Railway + S3, ADR-009, runbook (smoke test passed end to end) | #23 | 2026-11-27 |
 | Onboarding INTERNSHIP-1, 2, 3 | — | — |
 
 ## Follow-ups (small, no ticket)
@@ -91,4 +92,13 @@ PR rules: branch from `develop`, PR into `develop` (never `main`), CI green, rev
 - Contract (2026-11-26): `GET /projects/{id}/jobs` returns a bare `Job[]` in B-04 and F-06; the contract row was corrected to match rather than changing two merged implementations.
 - Frontend (from PR #20): `SourcesPage.tsx` is 770 lines; split the source card and the upload panel when F-07 touches it. Consider deleting the `UPLOAD_PENDING` source when a PUT is cancelled or fails.
 
-_Regenerated 2026-11-26 after merging #19 and #20. Previous tickets 4–18 archived in `docs/reviews/plane-backup-2026-10-06.json`._
+- **Founder, dashboard-only (from the 2026-11-27 deployment):** (1) AWS IAM → deactivate the account **root** access
+  keys used for provisioning; the app runs on `acamedia-staging-app`. (2) Railway `api` and `worker` → Settings →
+  Deploy → enable "Wait for CI". (3) Railway workspace → usage alert at $25. (4) Optional: Railway `api` healthcheck
+  path `/api/v1/health`. (5) Delete `~/.aws/acamedia-staging-app-key.json` and `~/.aws/fitiq-aws-creds-imported.txt`
+  once confirmed working.
+- Team: staging URLs are in `docs/runbooks/deploy-staging.md`; use `@acamedia-smoke.io`-style addresses for test
+  accounts (reserved TLDs such as `.test` are rejected by the email validator). Priya: verify F-03/F-05/F-06 on
+  staging, not only on mocks.
+
+_Regenerated 2026-11-27 after merging #19, #20 and the deployment PR #23. Previous tickets 4–18 archived in `docs/reviews/plane-backup-2026-10-06.json`._

@@ -51,8 +51,9 @@ tokens). Rotate S3 keys by creating a second access key on the IAM user, updatin
 
 ## Adding a Vercel preview origin to S3 CORS
 
-Bucket CORS allows `https://acamedia-web-black.vercel.app`, `https://acamedia-web-*.vercel.app` (preview URLs)
-and `http://localhost:5173`. A custom domain must be added with `aws s3api put-bucket-cors`.
+Bucket CORS allows `https://acamedia-web-black.vercel.app`, `https://acamedia-*.vercel.app` (covers CLI previews
+`acamedia-<hash>-<team>.vercel.app` and Git previews `acamedia-web-git-<branch>-<team>.vercel.app`; S3 permits one
+wildcard per origin) and `http://localhost:5173`. Verified 2026-11-27: preflight 200 for those, 403 for a foreign origin. A custom domain must be added with `aws s3api put-bucket-cors`.
 
 ## Security notes
 
