@@ -8,6 +8,10 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+# platform CLI state and any pasted credential files must never be committed
+.vercel/
+.railway/
+aws-creds*
 *.pem
 *.key
 # python

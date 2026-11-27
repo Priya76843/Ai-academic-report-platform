@@ -1,0 +1,21 @@
+# Build context for backend/Dockerfile is the repository root; keep the context small and secret-free.
+.git/
+.github/
+.claude/
+.vercel/
+.railway/
+docs/
+frontend/
+infra/
+scripts/
+backend/.venv/
+backend/tests/
+**/__pycache__/
+**/*.pyc
+**/.pytest_cache/
+**/.mypy_cache/
+**/.ruff_cache/
+.env
+.env.*
+aws-creds*
+*.md
