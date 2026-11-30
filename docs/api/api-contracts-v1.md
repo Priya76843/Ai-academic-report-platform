@@ -105,7 +105,7 @@ Job             see §1.2
 | `GET /projects/{id}/sources/{sid}` | → Source | 404 |
 | `DELETE /projects/{id}/sources/{sid}` | → 204; removes object, document, chunks, figures | 404, 409 `SOURCE_IN_USE` if cited by an approved version |
 | `GET /templates/library` | → `{items: [{template_key, name, university, front_matter[], chapter_count}]}` | |
-| `POST /projects/{id}/template/select` | `{template_key}` → 201 Source (COLLEGE_FORMAT, READY) | 409 if a READY format exists |
+| `POST /projects/{id}/template/select` | `{template_key}` → 201 Source (COLLEGE_FORMAT, READY, `label` = template name) | 409 `TEMPLATE_ALREADY_SELECTED` if a READY format exists; 422 `TEMPLATE_NOT_FOUND` for an unknown key |
 | `POST /projects/{id}/plan` | `{template_key?}` → 201 ReportPlan. Synchronous. Uses READY COLLEGE_FORMAT source if present, else built-in `generic_engineering_project_report_v1` | 409 `PLAN_LOCKED` (a section left PLANNED) |
 | `GET /projects/{id}/plan` | → ReportPlan | 404 `PLAN_NOT_FOUND` |
 | `PATCH /projects/{id}/plan` (S2) | `{sections: [{id?, title, order_index, target_words, removed?}]}` → ReportPlan | 409 `PLAN_LOCKED` |
@@ -170,6 +170,7 @@ Section content is a Markdown string using only: paragraphs, `##`/`###` headings
 
 | Date | Change |
 |---|---|
+| 2026-11-30 | From the B-06 review (PR #24): `POST /projects/{id}/template/select` names its errors, 409 `TEMPLATE_ALREADY_SELECTED` and 422 `TEMPLATE_NOT_FOUND`. `Project.source_counts` counts every source of the project by `source_type` regardless of status; `Project.template_name` is the `label` of the READY `COLLEGE_FORMAT` source, else null. Both are populated from B-06 on (B-03 stubbed them). Frontend mock to align its codes. |
 | 2026-11-26 | `GET /projects/{id}/jobs` documented as a bare `Job[]`, matching the merged B-04 backend and the F-06 frontend (PR #20); the earlier `{items}` wording was never implemented. |
 | 2026-11-16 | From the B-05 review (PR #19): logo uploads capped at 10 MB with 422 `ASSET_TOO_LARGE` on create; `complete` checks stored size (409 `SIZE_MISMATCH`) and decoded format (422 `UNSUPPORTED_TYPE`) before reading the image; `IMAGE_TOO_SMALL` moved to the `complete` row, where dimensions are actually known. |
 | 2026-11-02 | From the F-05 review: `PATCH /projects/{id}` accepts `logo_asset_id` (READY `LOGO` asset of the project, 422 `ASSET_NOT_READY`) so the uploaded logo is attached to the project. Backend: B-05. |

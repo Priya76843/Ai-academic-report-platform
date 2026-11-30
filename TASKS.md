@@ -11,7 +11,7 @@ PR rules: branch from `develop`, PR into `develop` (never `main`), CI green, rev
 ## Ready (state Todo)
 | Code | Plane | Title | Owner | Target |
 |---|---|---|---|---|
-| B-06 | INTERNSHIP-25 | Sources API | Vinay | Week 2 |
+| (none) | | | | |
 
 ## Backlog — slice 1
 | Code | Plane | Title | Owner | Week |
@@ -50,11 +50,10 @@ PR rules: branch from `develop`, PR into `develop` (never `main`), CI green, rev
 | F-14 | INTERNSHIP-59 | [Slice 2+] Figures: screenshots as numbered figures | Priya |
 
 ## In Progress
-- B-06 Sources API (Vinay) — next; F-06 is merged against mocks and waits for it.
 - F-07 Report plan (Priya) — next; also attach the logo in F-05 via `PATCH logo_asset_id` now that B-05 is merged.
 
 ## In Review
-(none)
+- B-06 Sources API (Vinay) — PR #24, changes requested 2026-11-30: `SOURCE_TOO_LARGE` code, populate `Project.source_counts` / `template_name`, auth on `GET /templates/library`, regenerate OpenAPI + types. F-06 is merged against mocks and waits for it.
 
 ## Blocked
 - Embedding provider and vector dimension (founder decision D-4) — blocks B-10 beyond FakeProvider.
@@ -90,6 +89,8 @@ PR rules: branch from `develop`, PR into `develop` (never `main`), CI green, rev
 - Backend (from PR #19): `get_asset_url` is the fourth copy of the membership predicate and uses a lazy import to dodge a cycle; fold into the `user_organization_ids()` extraction above. `create_asset` commits the PENDING row before presigning (orphan on presign failure). No cleanup of PENDING assets or replaced logos yet.
 - Backend (from PR #19): the `use_alter` FK on `projects.logo_asset_id` makes `drop_all` fail once on a local `*_test` database created before #19 — drop and recreate `acamedia_test`. Add this to `docs/runbooks/local-setup.md` when it is next touched.
 - Contract (2026-11-26): `GET /projects/{id}/jobs` returns a bare `Job[]` in B-04 and F-06; the contract row was corrected to match rather than changing two merged implementations.
+- Frontend (from PR #24 review): mock `POST /projects/:id/template/select` returns `FORMAT_ALREADY_SELECTED` / `VALIDATION_ERROR`; the contract now names `TEMPLATE_ALREADY_SELECTED` (409) and `TEMPLATE_NOT_FOUND` (422). Align the mock when F-07 touches `resource-handlers.ts`.
+- Backend (for B-11, from PR #24 review): a retried `complete` returns the latest `ingest_pdf` job even when FAILED (no re-ingest path); deleting a source with a QUEUED/RUNNING job must be a clean no-op in the task.
 - Frontend (from PR #20): `SourcesPage.tsx` is 770 lines; split the source card and the upload panel when F-07 touches it. Consider deleting the `UPLOAD_PENDING` source when a PUT is cancelled or fails.
 
 - **Founder, dashboard-only (from the 2026-11-27 deployment):** (1) AWS IAM → deactivate the account **root** access
@@ -101,4 +102,4 @@ PR rules: branch from `develop`, PR into `develop` (never `main`), CI green, rev
   accounts (reserved TLDs such as `.test` are rejected by the email validator). Priya: verify F-03/F-05/F-06 on
   staging, not only on mocks.
 
-_Regenerated 2026-11-27 after merging #19, #20 and the deployment PR #23. Previous tickets 4–18 archived in `docs/reviews/plane-backup-2026-10-06.json`._
+_Regenerated 2026-11-30 after the B-06 review (PR #24, changes requested); previous regeneration 2026-11-27 after #19, #20, #23. Previous tickets 4–18 archived in `docs/reviews/plane-backup-2026-10-06.json`._
