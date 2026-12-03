@@ -86,12 +86,22 @@ const jobs = new Map<string, MockJob>();
 const templates = [
   {
     template_key: "generic_engineering_project_report_v1",
-    name: "Generic Engineering Project Report",
+    name: "Generic Academic Project Report",
     university: null,
-    front_matter: [],
-    chapter_count: 9,
+    front_matter: [
+      "Cover Page",
+      "Certificate",
+      "Declaration",
+      "Acknowledgement",
+      "Abstract",
+      "Table of Contents",
+      "References",
+      "Appendix",
+    ],
+    chapter_count: 5,
   },
 ];
+
 const upload = (resourceId: string) => ({
   url: `https://mock-upload.local/${resourceId}`,
   method: "PUT" as const,
@@ -147,15 +157,17 @@ const publicJob = (job: MockJob) => {
 };
 const pollJob = (id: string): Record<string, unknown> | undefined => {
   const current = jobs.get(id);
-  if (!current) {
-    return undefined;
-  }
+
+  if (!current) return undefined;
+
   if (current.status === "SUCCEEDED" || current.status === "FAILED") {
     return publicJob(current);
   }
+
   const polls = current.polls + 1;
   const now = timestamp();
   const shouldFail = current.should_fail === true && polls >= 3;
+
   const status: MockJob["status"] =
     polls === 1
       ? "QUEUED"
@@ -164,26 +176,40 @@ const pollJob = (id: string): Record<string, unknown> | undefined => {
         : shouldFail
           ? "FAILED"
           : "SUCCEEDED";
+
   const updated: MockJob = {
     ...current,
     polls,
     status,
     started_at:
-      status === "RUNNING" || status === "SUCCEEDED"
+      status === "RUNNING" ||
+      status === "SUCCEEDED" ||
+      status === "FAILED"
         ? current.started_at ?? now
         : current.started_at,
-    completed_at: status === "SUCCEEDED" ? now : null,
+    completed_at:
+      status === "SUCCEEDED" || status === "FAILED" ? now : null,
+    error:
+      status === "FAILED"
+        ? {
+            category: "PROCESSING_FAILED",
+            message: "Source processing failed.",
+          }
+        : null,
     progress:
       status === "QUEUED"
         ? { step: "Queued", completed: 0, total: 2 }
         : status === "RUNNING"
           ? { step: "Processing", completed: 1, total: 2 }
-          : { step: "Completed", completed: 2, total: 2 },
+          : status === "FAILED"
+            ? { step: "Failed", completed: 1, total: 2 }
+            : { step: "Completed", completed: 2, total: 2 },
   };
+
   jobs.set(id, updated);
 
-    if (
-    updated.status === "SUCCEEDED" &&
+  if (
+    (updated.status === "SUCCEEDED" || updated.status === "FAILED") &&
     updated.resource_type === "source" &&
     typeof updated.resource_id === "string"
   ) {
@@ -192,8 +218,16 @@ const pollJob = (id: string): Record<string, unknown> | undefined => {
     if (source) {
       sources.set(source.id, {
         ...source,
-        status: "READY",
-        ...(source.source_type === "PAPER"
+        status: updated.status === "FAILED" ? "FAILED" : "READY",
+        error:
+          updated.status === "FAILED"
+            ? {
+                category: "PROCESSING_FAILED",
+                message: "Source processing failed.",
+              }
+            : null,
+        ...(updated.status === "SUCCEEDED" &&
+        source.source_type === "PAPER"
           ? {
               summary: {
                 title: source.filename ?? "Sample research paper",
@@ -208,8 +242,10 @@ const pollJob = (id: string): Record<string, unknown> | undefined => {
       });
     }
   }
+
   if (updated.export_id) {
     const exportRecord = exportsById.get(updated.export_id);
+
     if (exportRecord) {
       exportsById.set(updated.export_id, {
         ...exportRecord,
@@ -218,13 +254,17 @@ const pollJob = (id: string): Record<string, unknown> | undefined => {
             ? "QUEUED"
             : status === "RUNNING"
               ? "RUNNING"
-              : "READY",
-        completed_at: status === "SUCCEEDED" ? now : null,
+              : status === "FAILED"
+                ? "FAILED"
+                : "READY",
+        completed_at:
+          status === "SUCCEEDED" || status === "FAILED" ? now : null,
         page_count: status === "SUCCEEDED" ? 9 : null,
         file_size: status === "SUCCEEDED" ? 128_000 : null,
       });
     }
   }
+
   return publicJob(updated);
 };
 const asyncJobResponse = (job: MockJob) => ({
@@ -280,6 +320,7 @@ export const resourceMockState = {
     idempotencyKeys = [];
     failNextCreate = false;
     nextValidationErrors = null;
+    failNextSourceJob = false;
   },
   setProjects(nextProjects: Project[]) {
     projects.clear();
@@ -315,6 +356,7 @@ export const resourceMockState = {
     idempotencyKeys = [];
     failNextCreate = false;
     nextValidationErrors = null;
+    failNextSourceJob = false;
   },
 };
 export const resourceHandlers = [
@@ -473,6 +515,81 @@ export const resourceHandlers = [
       body.citation_style !== "APA"
     ) {
       fields.citation_style = "Choose IEEE or APA.";
+    }
+    const details =
+      body.details &&
+      typeof body.details === "object" &&
+      !Array.isArray(body.details)
+        ? (body.details as JsonObject)
+        : undefined;
+
+    const institution =
+      details?.institution &&
+      typeof details.institution === "object" &&
+      !Array.isArray(details.institution)
+        ? (details.institution as JsonObject)
+        : undefined;
+
+    if (institution) {
+      for (const field of ["university", "degree", "department"] as const) {
+        const value = institution[field];
+
+        if (
+          value !== undefined &&
+          (typeof value !== "string" ||
+            !value.trim() ||
+            value.trim().toLowerCase() === "other")
+        ) {
+          fields[`details.institution.${field}`] =
+            `Enter a valid ${field} value.`;
+        }
+      }
+
+      const academicYear = institution.academic_year;
+      const yearMatch =
+        typeof academicYear === "string"
+          ? academicYear.trim().match(/^(\d{4})-(\d{2})$/)
+          : null;
+
+      if (
+        academicYear !== undefined &&
+        (!yearMatch ||
+          Number(yearMatch[2]) !== (Number(yearMatch[1]) + 1) % 100)
+      ) {
+        fields["details.institution.academic_year"] =
+          "Enter one academic year in YYYY-YY format, for example 2026-27.";
+      }
+
+      const semester = institution.semester;
+      const degree =
+        typeof institution.degree === "string"
+          ? institution.degree.trim()
+          : current.details?.institution?.degree ?? "";
+
+      const semesterLimits: Record<string, number> = {
+        BSc: 6,
+        BTech: 8,
+        BCA: 6,
+        BBA: 6,
+        BA: 6,
+        MA: 4,
+        MCA: 4,
+        MBA: 4,
+        MTech: 4,
+        MSc: 4,
+      };
+
+      const semesterLimit = semesterLimits[degree] ?? 8;
+
+      if (
+        semester !== undefined &&
+        (!Number.isInteger(semester) ||
+          Number(semester) < 1 ||
+          Number(semester) > semesterLimit)
+      ) {
+        fields["details.institution.semester"] =
+          `Semester must be a whole number between 1 and ${semesterLimit} for this degree.`;
+      }
     }
     if (Object.keys(fields).length) {
       return error(
@@ -653,71 +770,124 @@ export const resourceHandlers = [
     });
   }),
 
-  http.post("/api/v1/projects/:id/sources", async ({ params, request }) => {
-    const projectId = String(params.id);
+http.post("/api/v1/projects/:id/sources", async ({ params, request }) => {
+  const projectId = String(params.id);
 
-    if (!projects.has(projectId)) {
-      return error(404, "NOT_FOUND", "Project not found.");
-    }
+  if (!projects.has(projectId)) {
+    return error(404, "NOT_FOUND", "Project not found.");
+  }
 
-    const body = (await request.json().catch(() => ({}))) as JsonObject;
+  const body = (await request.json().catch(() => ({}))) as JsonObject;
 
-    // Slice 1 supports research-paper uploads.
-    // College formats are selected through the template library.
-    // Other source types are not enabled in this slice.
-    const allowed: SourceType[] = ["PAPER", "PAPER_LINK"];
+  const allowed: SourceType[] = [
+    "PAPER",
+    "PAPER_LINK",
+    "COLLEGE_FORMAT",
+  ];
 
-    const sourceType = body.source_type as SourceType;
+  const sourceType = body.source_type as SourceType;
 
-    if (!allowed.includes(sourceType)) {
-      return error(422, "UNSUPPORTED_TYPE", "Invalid source type.", {
-        source_type: "Choose a valid source type.",
-      });
+  if (!allowed.includes(sourceType)) {
+    return error(422, "UNSUPPORTED_TYPE", "Invalid source type.", {
+      source_type: "Choose a valid source type.",
+    });
+  }
+
+  if (
+    sourceType === "PAPER_LINK" &&
+    (typeof body.url !== "string" || !/^https?:\/\//i.test(body.url))
+  ) {
+    return error(422, "VALIDATION_ERROR", "Invalid source URL.", {
+      url: "Enter a valid HTTP or HTTPS URL.",
+    });
+  }
+
+  if (
+    sourceType === "PAPER" &&
+    (typeof body.size_bytes !== "number" ||
+      body.size_bytes <= 0 ||
+      body.size_bytes > 25 * 1024 * 1024)
+  ) {
+    return error(
+      422,
+      "SOURCE_TOO_LARGE",
+      "PDF must be greater than 0 bytes and no larger than 25 MB.",
+    );
+  }
+
+  if (sourceType === "COLLEGE_FORMAT") {
+    const filename =
+      typeof body.filename === "string"
+        ? body.filename.toLowerCase()
+        : "";
+
+    const validExtension =
+      filename.endsWith(".pdf") || filename.endsWith(".docx");
+
+    if (!validExtension) {
+      return error(
+        422,
+        "VALIDATION_ERROR",
+        "College template must be a PDF or DOCX file.",
+        {
+          filename: "Choose a PDF or DOCX file.",
+        },
+      );
     }
 
     if (
-      sourceType === "PAPER_LINK" &&
-      (typeof body.url !== "string" || !/^https?:\/\//i.test(body.url))
-    ) {
-      return error(422, "VALIDATION_ERROR", "Invalid source URL.", {
-        url: "Enter a valid HTTP or HTTPS URL.",
-      });
-    }
-
-    if (
-      sourceType === "PAPER" &&
-      typeof body.size_bytes === "number" &&
+      typeof body.size_bytes !== "number" ||
+      body.size_bytes <= 0 ||
       body.size_bytes > 25 * 1024 * 1024
     ) {
-      return error(422, "SOURCE_TOO_LARGE", "PDF exceeds the 25 MB limit.");
+      return error(
+        422,
+        "SOURCE_TOO_LARGE",
+        "College template must be greater than 0 bytes and no larger than 25 MB.",
+      );
     }
 
-    const sourceId = crypto.randomUUID();
-    const linked = sourceType === "PAPER_LINK";
-
-    const source: SourceMock = {
-      id: sourceId,
-      project_id: projectId,
-      source_type: sourceType,
-      filename: typeof body.filename === "string" ? body.filename : null,
-      url: typeof body.url === "string" ? body.url : null,
-      label: typeof body.label === "string" ? body.label : null,
-      mime_type: typeof body.mime_type === "string" ? body.mime_type : null,
-      size_bytes: typeof body.size_bytes === "number" ? body.size_bytes : null,
-      status: linked ? "RESOLVING" : "UPLOADED",
-      error: null,
-      summary: null,
-      citation_key: `S${sources.size + 1}`,
-      created_at: timestamp(),
-    };
-
-    sources.set(sourceId, source);
-
-    return HttpResponse.json(
-      linked ? { source } : { source, upload: upload(sourceId) },
-      { status: 201 },
+    const existingFormat = projectSources(projectId).some(
+      (source) =>
+        source.source_type === "COLLEGE_FORMAT" &&
+        source.status !== "FAILED",
     );
-  }),
+
+    if (existingFormat) {
+      return error(
+        409,
+        "FORMAT_ALREADY_SELECTED",
+        "Remove the current college format before uploading another.",
+      );
+    }
+  }
+
+  const sourceId = crypto.randomUUID();
+  const linked = sourceType === "PAPER_LINK";
+
+  const source: SourceMock = {
+    id: sourceId,
+    project_id: projectId,
+    source_type: sourceType,
+    filename: typeof body.filename === "string" ? body.filename : null,
+    url: typeof body.url === "string" ? body.url : null,
+    label: typeof body.label === "string" ? body.label : null,
+    mime_type: typeof body.mime_type === "string" ? body.mime_type : null,
+    size_bytes: typeof body.size_bytes === "number" ? body.size_bytes : null,
+    status: linked ? "RESOLVING" : "UPLOADED",
+    error: null,
+    summary: null,
+    citation_key: `S${sources.size + 1}`,
+    created_at: timestamp(),
+  };
+
+  sources.set(sourceId, source);
+
+  return HttpResponse.json(
+    linked ? { source } : { source, upload: upload(sourceId) },
+    { status: 201 },
+  );
+}),
 
   http.post(
     "/api/v1/projects/:id/sources/:sid/complete",
@@ -876,7 +1046,7 @@ export const resourceHandlers = [
         projectSources(projectId).some(
           (source) =>
             source.source_type === "COLLEGE_FORMAT" &&
-            source.status === "READY",
+            source.status !== "FAILED",
         )
       ) {
         return error(

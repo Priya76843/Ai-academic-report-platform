@@ -56,6 +56,63 @@ const emptyForm: DetailsForm = {
   instructions: "",
 };
 
+const DEGREE_OPTIONS = [
+  "BSc", "BTech", "BCA", "BBA", "BA",
+  "MA", "MCA", "MBA", "MTech", "MSc",
+];
+
+const UNIVERSITY_OPTIONS = [
+  "Visvesvaraya Technological University",
+  "Karnatak University, Dharwad",
+  "Bangalore University",
+  "University of Mysore",
+  "Karnataka State Open University",
+  "Rani Channamma University",
+  "SDM University, Dharwad",
+];
+
+const DEPARTMENT_OPTIONS: Record<string, string[]> = {
+  BSc: ["Computer Science", "Mathematics", "Physics", "Chemistry", "Biotechnology", "Statistics"],
+  MSc: ["Computer Science", "Mathematics", "Physics", "Chemistry", "Biotechnology", "Statistics"],
+  BTech: ["Computer Science and Engineering", "Information Science and Engineering", "Electronics and Communication Engineering", "Electrical and Electronics Engineering", "Mechanical Engineering", "Civil Engineering", "Artificial Intelligence and Data Science"],
+  MTech: ["Computer Science and Engineering", "Information Science and Engineering", "Electronics and Communication Engineering", "Electrical and Electronics Engineering", "Mechanical Engineering", "Civil Engineering", "Artificial Intelligence and Data Science"],
+  BCA: ["Computer Applications", "Computer Science"],
+  MCA: ["Computer Applications", "Computer Science"],
+  BBA: ["Business Administration", "Finance", "Marketing", "Human Resource Management"],
+  MBA: ["Business Administration", "Finance", "Marketing", "Human Resource Management"],
+  BA: ["English", "Economics", "History", "Political Science", "Sociology", "Psychology"],
+  MA: ["English", "Economics", "History", "Political Science", "Sociology", "Psychology"],
+};
+
+const DEGREE_SEMESTER_COUNT: Record<string, number> = {
+  BSc: 6,
+  BTech: 8,
+  BCA: 6,
+  BBA: 6,
+  BA: 6,
+  MA: 4,
+  MCA: 4,
+  MBA: 4,
+  MTech: 4,
+  MSc: 4,
+};
+function normalizeDegree(value?: string): string {
+  const aliases: Record<string, string> = {
+    "Master of Technology": "MTech",
+    "Bachelor of Technology": "BTech",
+    "Master of Science": "MSc",
+    "Bachelor of Science": "BSc",
+    "Master of Computer Applications": "MCA",
+    "Bachelor of Computer Applications": "BCA",
+    "Master of Business Administration": "MBA",
+    "Bachelor of Business Administration": "BBA",
+    "Master of Arts": "MA",
+    "Bachelor of Arts": "BA",
+  };
+
+  const degree = value ?? "";
+  return aliases[degree] ?? degree;
+}
 const fallbackRequiredDetails = [
   "college",
   "university",
@@ -73,7 +130,7 @@ function detailsToForm(details?: ProjectDetails): DetailsForm {
     college: details?.institution?.college ?? "",
     university: details?.institution?.university ?? "",
     department: details?.institution?.department ?? "",
-    degree: details?.institution?.degree ?? "",
+    degree: normalizeDegree(details?.institution?.degree),
     academic_year: details?.institution?.academic_year ?? "",
     semester:
       details?.institution?.semester === undefined
@@ -210,7 +267,7 @@ function getLogoErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
     switch (error.code) {
       case "IMAGE_TOO_SMALL":
-        return "Logo image is too small. Please upload an image with dimensions of at least 300 × 300 pixels.";
+        return "Logo image is too small. Please upload an image with dimensions of at least 300 x 300 pixels.";
 
       case "UNSUPPORTED_TYPE":
         return "Unsupported logo format. Please upload a PNG or JPG image.";
@@ -315,6 +372,65 @@ function Field({
   );
 }
 
+function SelectField({
+  label,
+  value,
+  options,
+  onChange,
+  error,
+  placeholder = "Select an option",
+  allowOther = false,
+}: {
+  label: string;
+  value: string;
+  options: string[];
+  onChange: (value: string) => void;
+  error?: string;
+  placeholder?: string;
+  allowOther?: boolean;
+}) {
+  const isCustomValue =
+    Boolean(value) && value !== "Other" && !options.includes(value);
+  const otherSelected = allowOther && (value === "Other" || isCustomValue);
+
+  return (
+    <label className="block">
+      <span className="mb-1.5 block text-sm font-medium text-ink">
+        {label}
+      </span>
+      <select
+        value={otherSelected ? "Other" : value}
+        onChange={(event) => onChange(event.target.value)}
+        aria-invalid={Boolean(error)}
+        className="w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-sm outline-none transition focus:border-accent focus:ring-2 focus:ring-accent-soft aria-[invalid=true]:border-err"
+      >
+        <option value="">{placeholder}</option>
+        {options.map((option) => (
+          <option key={option} value={option}>
+            {option}
+          </option>
+        ))}
+        {allowOther && <option value="Other">Other</option>}
+      </select>
+
+      {otherSelected && (
+        <input
+          type="text"
+          value={value === "Other" ? "" : value}
+          onChange={(event) => onChange(event.target.value)}
+          placeholder={`Enter custom ${label.toLowerCase()}`}
+          aria-label={`Custom ${label}`}
+          aria-invalid={Boolean(error)}
+          className="mt-2 w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-sm outline-none transition focus:border-accent focus:ring-2 focus:ring-accent-soft aria-[invalid=true]:border-err"
+        />
+      )}
+
+      {error && (
+        <span className="mt-1 block text-xs text-err">{error}</span>
+      )}
+    </label>
+  );
+}
 export function ReportDetailsPage() {
   const { projectId = "" } = useParams();
   const navigate = useNavigate();
@@ -384,6 +500,7 @@ export function ReportDetailsPage() {
     setForm((current) => ({
       ...current,
       [key]: value,
+      ...(key === "degree" ? { department: "", semester: "" } : {}),
     }));
 
     markUnsaved();
@@ -391,10 +508,13 @@ export function ReportDetailsPage() {
     setFieldErrors((current) => {
       const next = { ...current };
       delete next[key];
+      if (key === "degree") {
+        delete next.department;
+        delete next.semester;
+      }
       return next;
     });
   };
-
   const updateStudent = (
     index: number,
     key: keyof Student,
@@ -413,17 +533,20 @@ export function ReportDetailsPage() {
   };
 
   const addStudent = () => {
-    setForm((current) => ({
-      ...current,
-      students: [
-        ...current.students,
-        { name: "", usn: "" },
-      ],
-    }));
+    setForm((current) => {
+      if (current.students.length >= 4) return current;
+
+      return {
+        ...current,
+        students: [
+          ...current.students,
+          { name: "", usn: "" },
+        ],
+      };
+    });
 
     markUnsaved();
   };
-
   const removeStudent = (index: number) => {
     setForm((current) => ({
       ...current,
@@ -468,16 +591,66 @@ export function ReportDetailsPage() {
     },
   });
 
-  const handleSave = async () => {
+  const handleSave = async (): Promise<boolean> => {
     setSaveError("");
     setSaved(false);
 
-    await saveMutation.mutateAsync(formToDetails(form));
-  };
+    const errors: Record<string, string> = {};
 
+    const semesterLimit = DEGREE_SEMESTER_COUNT[form.degree] ?? 8;
+
+    if (form.semester.trim()) {
+      const semester = Number(form.semester);
+
+      if (
+        !Number.isInteger(semester) ||
+        semester < 1 ||
+        semester > semesterLimit
+      ) {
+        errors["details.institution.semester"] =
+          `Semester must be a whole number between 1 and ${semesterLimit} for this degree.`;
+      }
+    }
+
+    if (form.university.trim() === "Other") {
+      errors["details.institution.university"] =
+        "Enter the custom university name.";
+    }
+
+    if (form.degree.trim() === "Other") {
+      errors["details.institution.degree"] =
+        "Enter the custom degree name.";
+    }
+
+    if (form.department.trim() === "Other") {
+      errors["details.institution.department"] =
+        "Enter the custom department name.";
+    }
+    const academicYear = form.academic_year.trim();
+    const yearMatch = academicYear.match(/^(\d{4})-(\d{2})$/);
+
+    if (
+      academicYear &&
+      (!yearMatch || Number(yearMatch[2]) !== (Number(yearMatch[1]) + 1) % 100)
+    ) {
+      errors["details.institution.academic_year"] =
+        "Invalid academic year. Enter consecutive years, for example 2026-27.";
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      setSaveError("Please correct the highlighted fields before saving.");
+      return false;
+    }
+
+    await saveMutation.mutateAsync(formToDetails(form));
+    return true;
+  };
   const handleContinue = async () => {
     try {
-      await handleSave();
+      const isValid = await handleSave();
+      if (!isValid) return;
+
       navigate(`/projects/${projectId}/sources`);
     } catch {
       // The mutation displays the save error.
@@ -506,7 +679,7 @@ export function ReportDetailsPage() {
       if (image.width < 300 || image.height < 300) {
         URL.revokeObjectURL(previewUrl);
         setLogoError(
-          "Logo must be at least 300 × 300 pixels.",
+          "Logo must be at least 300 x 300 pixels.",
         );
         return;
       }
@@ -593,7 +766,7 @@ export function ReportDetailsPage() {
     <div className="mx-auto max-w-5xl space-y-7 px-4 py-8 sm:px-6">
       <div>
         <p className="text-sm font-medium text-accent">
-          Setup · Step 1
+          Setup - Step 1
         </p>
 
         <h1 className="mt-2 text-2xl font-semibold text-ink">
@@ -645,36 +818,72 @@ export function ReportDetailsPage() {
             error={fieldErrors["details.institution.college"]}
           />
 
-          <Field
+          <SelectField
             label="University"
             value={form.university}
+            options={UNIVERSITY_OPTIONS}
+            allowOther
             onChange={(v) => updateField("university", v)}
+            error={fieldErrors["details.institution.university"]}
           />
 
-          <Field
-            label="Department"
-            value={form.department}
-            onChange={(v) => updateField("department", v)}
-          />
-
-          <Field
+          <SelectField
             label="Degree"
             value={form.degree}
+            options={DEGREE_OPTIONS}
+            allowOther
             onChange={(v) => updateField("degree", v)}
+            error={fieldErrors["details.institution.degree"]}
+          />
+
+          <SelectField
+            label="Department"
+            value={form.department}
+            options={DEPARTMENT_OPTIONS[form.degree] ?? []}
+            allowOther
+            onChange={(v) => updateField("department", v)}
+            error={fieldErrors["details.institution.department"]}
+            placeholder={form.degree ? "Select department" : "Select degree first"}
           />
 
           <Field
             label="Academic year"
             value={form.academic_year}
-            onChange={(v) => updateField("academic_year", v)}
-            placeholder="2026–2027"
+            onChange={(v) => {
+              updateField("academic_year", v);
+
+              const trimmed = v.trim();
+              const match = trimmed.match(/^(\d{4})-(\d{2})$/);
+              const invalid =
+                match !== null &&
+                Number(match[2]) !==
+                  (Number(match[1]) + 1) % 100;
+
+              setFieldErrors((current) => {
+                const next = { ...current };
+                const errorKey = "details.institution.academic_year";
+
+                if (invalid) {
+                  next[errorKey] =
+                    "Invalid academic year. Enter consecutive years, for example 2026-27.";
+                } else {
+                  delete next[errorKey];
+                }
+
+                return next;
+              });
+            }}
+            placeholder="2026-27"
+            error={fieldErrors["details.institution.academic_year"]}
           />
 
-          <Field
+          <SelectField
             label="Semester"
             value={form.semester}
+            options={Array.from({ length: DEGREE_SEMESTER_COUNT[form.degree] ?? 8 }, (_, index) => String(index + 1))}
             onChange={(v) => updateField("semester", v)}
-            type="number"
+            error={fieldErrors["details.institution.semester"]}
+            placeholder="Select semester"
           />
         </div>
       </section>
@@ -782,7 +991,7 @@ export function ReportDetailsPage() {
 
         <p className="mt-1 text-sm text-ink-3">
           Upload a PNG or JPG image with dimensions of at least
-          300 × 300 pixels. The logo can appear on the cover page
+          300 x 300 pixels. The logo can appear on the cover page
           and certificate.
         </p>
 

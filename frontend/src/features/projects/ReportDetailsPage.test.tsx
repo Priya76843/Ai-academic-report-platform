@@ -123,7 +123,7 @@ describe("ReportDetailsPage", () => {
             university: "Visvesvaraya Technological University",
             department: "Computer Science and Engineering",
             degree: "Master of Technology",
-            academic_year: "2026-2027",
+            academic_year: "2026-27",
             semester: 3,
           },
           students: [
@@ -167,10 +167,10 @@ describe("ReportDetailsPage", () => {
     ).toBeInTheDocument();
 
     expect(
-      screen.getByDisplayValue("Master of Technology"),
+      screen.getByDisplayValue("MTech"),
     ).toBeInTheDocument();
 
-    expect(screen.getByDisplayValue("2026-2027")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("2026-27")).toBeInTheDocument();
     expect(screen.getByDisplayValue("3")).toBeInTheDocument();
     expect(screen.getByDisplayValue("Priya Hegde")).toBeInTheDocument();
     expect(screen.getByDisplayValue("1AB22CS101")).toBeInTheDocument();
@@ -483,5 +483,133 @@ describe("ReportDetailsPage", () => {
     expect(
       await screen.findByText(/Logo must be at least 300/i),
     ).toBeInTheDocument();
+  });
+
+  it("saves custom Other values instead of the literal Other option", async () => {
+    let receivedBody: { details?: Project["details"] } | undefined;
+
+    server.use(
+      http.patch("/api/v1/projects/:id", async ({ request }) => {
+        receivedBody = (await request.json()) as {
+          details?: Project["details"];
+        };
+
+        return HttpResponse.json({
+          ...project,
+          details: receivedBody.details ?? {},
+        });
+      }),
+    );
+
+    renderPage();
+
+    await screen.findByDisplayValue(
+      "SDM College of Engineering and Technology",
+    );
+
+    fireEvent.change(screen.getByRole("combobox", { name: "University" }), {
+      target: { value: "Other" },
+    });
+    fireEvent.change(screen.getByRole("textbox", { name: "Custom University" }), {
+      target: { value: "My Custom University" },
+    });
+
+    fireEvent.change(screen.getByRole("combobox", { name: "Degree" }), {
+      target: { value: "Other" },
+    });
+    fireEvent.change(screen.getByRole("textbox", { name: "Custom Degree" }), {
+      target: { value: "MSc Data Analytics" },
+    });
+
+    fireEvent.change(screen.getByRole("combobox", { name: "Department" }), {
+      target: { value: "Other" },
+    });
+    fireEvent.change(
+      screen.getByRole("textbox", { name: "Custom Department" }),
+      { target: { value: "Applied Data Analytics" } },
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(receivedBody).toBeDefined();
+    });
+
+    expect(receivedBody?.details?.institution).toEqual(
+      expect.objectContaining({
+        university: "My Custom University",
+        degree: "MSc Data Analytics",
+        department: "Applied Data Analytics",
+      }),
+    );
+
+    expect(JSON.stringify(receivedBody)).not.toContain('"Other"');
+  });
+
+  it("shows degree-specific semesters and resets dependent fields when degree changes", async () => {
+    renderPage();
+
+    await screen.findByDisplayValue(
+      "SDM College of Engineering and Technology",
+    );
+
+    const degree = screen.getByRole("combobox", { name: "Degree" });
+    const department = screen.getByRole("combobox", { name: "Department" });
+    const semester = screen.getByRole("combobox", { name: "Semester" });
+
+    fireEvent.change(degree, { target: { value: "BCA" } });
+
+    expect(department).toHaveValue("");
+    expect(semester).toHaveValue("");
+
+    const semesterOptions = Array.from(
+      (semester as HTMLSelectElement).options,
+    ).map((option) => option.value);
+
+    expect(semesterOptions).toEqual(["", "1", "2", "3", "4", "5", "6"]);
+
+    const departmentOptions = Array.from(
+      (department as HTMLSelectElement).options,
+    ).map((option) => option.textContent);
+
+    expect(departmentOptions).not.toContain("Data Science");
+
+    fireEvent.change(department, {
+      target: { value: "Computer Applications" },
+    });
+    fireEvent.change(semester, { target: { value: "5" } });
+
+    fireEvent.change(degree, { target: { value: "MTech" } });
+
+    expect(department).toHaveValue("");
+    expect(semester).toHaveValue("");
+
+    const mtechSemesterOptions = Array.from(
+      (semester as HTMLSelectElement).options,
+    ).map((option) => option.value);
+
+    expect(mtechSemesterOptions).toEqual([
+      "", "1", "2", "3", "4",
+    ]);
+  });
+
+  it("does not offer semester values above the selected degree limit", async () => {
+    renderPage();
+
+    await screen.findByDisplayValue(
+      "SDM College of Engineering and Technology",
+    );
+
+    fireEvent.change(screen.getByRole("combobox", { name: "Degree" }), {
+      target: { value: "BCA" },
+    });
+
+    const semester = screen.getByRole("combobox", { name: "Semester" });
+
+    expect(
+      Array.from((semester as HTMLSelectElement).options).map(
+        (option) => option.value,
+      ),
+    ).toEqual(["", "1", "2", "3", "4", "5", "6"]);
   });
 });

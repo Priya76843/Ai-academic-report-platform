@@ -217,7 +217,7 @@ describe("SourcesPage", () => {
     ).toBeInTheDocument();
 
     expect(
-      screen.getByText(/Remove this source, then upload the PDF again/),
+      screen.getByText(/Remove this source, then upload it again/),
     ).toBeInTheDocument();
   });
 
@@ -228,33 +228,159 @@ describe("SourcesPage", () => {
 
     expect(
       await screen.findByText(
-        /Upload was not completed\. Remove this entry if necessary and upload the PDF again\./,
+        /Upload was not completed/,
       ),
     ).toBeInTheDocument();
   });
+  it("rejects an invalid college template file type", async () => {
+    renderPage();
 
-  it("loads the template library and selects a template", async () => {
+    const file = new File(["invalid"], "notes.txt", {
+      type: "text/plain",
+    });
+
+    const input = document.querySelectorAll<HTMLInputElement>(
+      'input[type="file"]',
+    )[0];
+
+    fireEvent.change(input, {
+      target: { files: [file] },
+    });
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Please select a PDF or DOCX college template.",
+    );
+  });
+
+  it("rejects a college template larger than 25 MB", async () => {
+    renderPage();
+
+    const file = new File(
+      [new Uint8Array(25 * 1024 * 1024 + 1)],
+      "college-format.pdf",
+      { type: "application/pdf" },
+    );
+
+    const input = document.querySelectorAll<HTMLInputElement>(
+      'input[type="file"]',
+    )[0];
+
+    fireEvent.change(input, {
+      target: { files: [file] },
+    });
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "The college template must be greater than 0 bytes and no larger than 25 MB.",
+    );
+  });
+
+  it("prevents uploading another college template when one already exists", async () => {
+    mockState.setSources([
+      makeSource("READY", {
+        id: "existing-college-format",
+        source_type: "COLLEGE_FORMAT",
+        filename: "existing-format.pdf",
+      }),
+    ]);
+
+    renderPage();
+
+    const file = new File(
+      ["replacement template"],
+      "replacement.pdf",
+      { type: "application/pdf" },
+    );
+
+    const input = document.querySelectorAll<HTMLInputElement>(
+      'input[type="file"]',
+    )[0];
+
+    fireEvent.change(input, {
+      target: { files: [file] },
+    });
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Remove the current college format before uploading another.",
+    );
+
+    expect(
+      screen.getAllByText("existing-format.pdf")[0],
+    ).toBeInTheDocument();
+  });
+
+  it("successfully uploads a DOCX college template and starts processing", async () => {
+    vi.stubGlobal(
+      "XMLHttpRequest",
+      MockXMLHttpRequest as unknown as typeof XMLHttpRequest,
+    );
+
+    renderPage();
+
+    const fileContent = "sample DOCX content";
+
+    const file = new File(
+      [fileContent],
+      "college-format.docx",
+      {
+        type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      },
+    );
+
+    const input = document.querySelectorAll<HTMLInputElement>(
+      'input[type="file"]',
+    )[0];
+
+    fireEvent.change(input, {
+      target: { files: [file] },
+    });
+
+    await waitFor(() => {
+      expect(MockXMLHttpRequest.instance.send).toHaveBeenCalled();
+    });
+
+    await act(async () => {
+      const xhr = MockXMLHttpRequest.instance;
+
+      const response = await fetch(xhr.url, {
+        method: xhr.method,
+        headers: xhr.headers,
+        body: new TextEncoder().encode(fileContent),
+      });
+
+      expect(response.status).toBe(200);
+
+      xhr.status = response.status;
+      xhr.onload?.();
+    });
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "College template uploaded. Processing has started.",
+    );
+
+    expect(
+      await screen.findAllByText("college-format.docx").then((items) => items[0]),
+    ).toBeInTheDocument();
+  });
+  it("selects the built-in generic academic report format", async () => {
     renderPage();
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Choose template" }),
+      screen.getByRole("button", { name: "Use generic template" }),
     );
-
-    const selectButton = await screen.findByRole("button", {
-      name: "Select template",
-    });
-
-    fireEvent.click(selectButton);
 
     expect(
       await screen.findByRole("status"),
-    ).toHaveTextContent("College format selected successfully.");
+    ).toHaveTextContent(
+      "Generic academic report format selected successfully.",
+    );
 
-    await waitFor(() => {
-      expect(
-        screen.getByRole("button", { name: "Choose template" }),
-      ).toBeInTheDocument();
-    });
+    expect(
+      await screen.findByText("College format is ready."),
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByRole("button", { name: "Continue to plan" }),
+    ).toBeEnabled();
   });
 
   it("rejects a file that is not a PDF", async () => {
@@ -264,9 +390,7 @@ describe("SourcesPage", () => {
       type: "text/plain",
     });
 
-    const input = document.querySelector(
-      'input[type="file"]',
-    ) as HTMLInputElement;
+    const input = document.querySelectorAll('input[type="file"]')[1] as HTMLInputElement;
 
     fireEvent.change(input, {
       target: { files: [file] },
@@ -286,9 +410,7 @@ describe("SourcesPage", () => {
       { type: "application/pdf" },
     );
 
-    const input = document.querySelector(
-      'input[type="file"]',
-    ) as HTMLInputElement;
+    const input = document.querySelectorAll('input[type="file"]')[1] as HTMLInputElement;
 
     fireEvent.change(input, {
       target: { files: [file] },
@@ -296,7 +418,7 @@ describe("SourcesPage", () => {
 
     expect(
       await screen.findByRole("status"),
-    ).toHaveTextContent("The PDF must be 25 MB or smaller.");
+    ).toHaveTextContent("The PDF must be greater than 0 bytes and no larger than 25 MB.");
   });
 
   it("displays real upload progress", async () => {
@@ -313,9 +435,7 @@ describe("SourcesPage", () => {
       { type: "application/pdf" },
     );
 
-    const input = document.querySelector(
-      'input[type="file"]',
-    ) as HTMLInputElement;
+    const input = document.querySelectorAll('input[type="file"]')[1] as HTMLInputElement;
 
     fireEvent.change(input, {
       target: { files: [file] },
@@ -358,9 +478,7 @@ describe("SourcesPage", () => {
         { type: "application/pdf" },
       );
 
-      const input = document.querySelector(
-        'input[type="file"]',
-      ) as HTMLInputElement;
+      const input = document.querySelectorAll('input[type="file"]')[1] as HTMLInputElement;
 
       fireEvent.change(input, {
         target: { files: [file] },
@@ -389,11 +507,7 @@ describe("SourcesPage", () => {
 
       // Wait for the processing job and READY source status.
       expect(
-        await screen.findByText(
-          "Ready",
-          {},
-          { timeout: 12000 },
-        ),
+        await screen.findByText("Ready", { selector: "span" }, { timeout: 12000 }),
       ).toBeInTheDocument();
     },
     15000,
@@ -413,9 +527,7 @@ describe("SourcesPage", () => {
       { type: "application/pdf" },
     );
 
-    const input = document.querySelector(
-      'input[type="file"]',
-    ) as HTMLInputElement;
+    const input = document.querySelectorAll('input[type="file"]')[1] as HTMLInputElement;
 
     fireEvent.change(input, {
       target: { files: [file] },
