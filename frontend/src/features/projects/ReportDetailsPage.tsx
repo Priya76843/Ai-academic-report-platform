@@ -97,21 +97,33 @@ const DEGREE_SEMESTER_COUNT: Record<string, number> = {
   MSc: 4,
 };
 function normalizeDegree(value?: string): string {
+  const degree = (value ?? "").trim();
+  const normalized = degree.toLowerCase().replace(/[^a-z]/g, "");
+
   const aliases: Record<string, string> = {
-    "Master of Technology": "MTech",
-    "Bachelor of Technology": "BTech",
-    "Master of Science": "MSc",
-    "Bachelor of Science": "BSc",
-    "Master of Computer Applications": "MCA",
-    "Bachelor of Computer Applications": "BCA",
-    "Master of Business Administration": "MBA",
-    "Bachelor of Business Administration": "BBA",
-    "Master of Arts": "MA",
-    "Bachelor of Arts": "BA",
+    masteroftechnology: "MTech",
+    mtech: "MTech",
+    bacheloroftechnology: "BTech",
+    btech: "BTech",
+    masterofscience: "MSc",
+    msc: "MSc",
+    bachelorofscience: "BSc",
+    bsc: "BSc",
+    masterofcomputerapplications: "MCA",
+    mca: "MCA",
+    bachelorofcomputerapplications: "BCA",
+    bca: "BCA",
+    masterofbusinessadministration: "MBA",
+    mba: "MBA",
+    bachelorofbusinessadministration: "BBA",
+    bba: "BBA",
+    masterofarts: "MA",
+    ma: "MA",
+    bachelorofarts: "BA",
+    ba: "BA",
   };
 
-  const degree = value ?? "";
-  return aliases[degree] ?? degree;
+  return aliases[normalized] ?? degree;
 }
 const fallbackRequiredDetails = [
   "college",
@@ -130,10 +142,10 @@ function detailsToForm(details?: ProjectDetails): DetailsForm {
     college: details?.institution?.college ?? "",
     university: details?.institution?.university ?? "",
     department: details?.institution?.department ?? "",
-    degree: normalizeDegree(details?.institution?.degree),
+    degree: normalizeDegree(details?.institution?.degree ?? undefined),
     academic_year: details?.institution?.academic_year ?? "",
     semester:
-      details?.institution?.semester === undefined
+      details?.institution?.semester == null
         ? ""
         : String(details.institution.semester),
     students: details?.students?.length
@@ -156,24 +168,8 @@ function optionalString(value: string): string | undefined {
 }
 
 function formToDetails(form: DetailsForm): ProjectDetails {
-  const college = optionalString(form.college);
-  const university = optionalString(form.university);
-  const department = optionalString(form.department);
-  const degree = optionalString(form.degree);
-  const academicYear = optionalString(form.academic_year);
   const semesterText = optionalString(form.semester);
   const semester = semesterText ? Number(semesterText) : undefined;
-
-  const institution = {
-    ...(college ? { college } : {}),
-    ...(university ? { university } : {}),
-    ...(department ? { department } : {}),
-    ...(degree ? { degree } : {}),
-    ...(academicYear ? { academic_year: academicYear } : {}),
-    ...(semesterText && Number.isFinite(semester)
-      ? { semester }
-      : {}),
-  };
 
   const students = form.students
     .filter(
@@ -187,33 +183,30 @@ function formToDetails(form: DetailsForm): ProjectDetails {
       usn: student.usn,
     }));
 
-  const guideName = optionalString(form.guide_name);
-  const guideDesignation = optionalString(form.guide_designation);
-  const hodName = optionalString(form.hod_name);
-  const principalName = optionalString(form.principal_name);
-  const instructions = optionalString(form.instructions);
-
   return {
-    ...(Object.keys(institution).length > 0
-      ? { institution }
-      : {}),
-    ...(students.length > 0 ? { students } : {}),
-    ...(guideName
-  ? {
-      guide: {
-        name: guideName,
-        ...(guideDesignation ? { designation: guideDesignation } : {}),
-      },
-    }
-  : {}),
-    ...(hodName ? { hod: { name: hodName } } : {}),
-    ...(principalName
-      ? { principal: { name: principalName } }
-      : {}),
-    ...(instructions ? { instructions } : {}),
+    institution: {
+      college: optionalString(form.college) ?? null,
+      university: optionalString(form.university) ?? null,
+      department: optionalString(form.department) ?? null,
+      degree: optionalString(form.degree) ?? null,
+      academic_year: optionalString(form.academic_year) ?? null,
+      semester:
+        semesterText && Number.isFinite(semester) ? semester : null,
+    },
+    students,
+    guide: {
+      name: optionalString(form.guide_name) ?? null,
+      designation: optionalString(form.guide_designation) ?? null,
+    },
+    hod: {
+      name: optionalString(form.hod_name) ?? null,
+    },
+    principal: {
+      name: optionalString(form.principal_name) ?? null,
+    },
+    instructions: optionalString(form.instructions) ?? null,
   };
 }
-
 function isFilled(value: unknown): boolean {
   if (Array.isArray(value)) {
     return value.some(
@@ -507,10 +500,15 @@ export function ReportDetailsPage() {
 
     setFieldErrors((current) => {
       const next = { ...current };
-      delete next[key];
+      const errorKey =
+        key === "guide_name" ? "details.guide.name" :
+        key === "hod_name" ? "details.hod.name" :
+        key === "principal_name" ? "details.principal.name" :
+        `details.institution.${key}`;
+      delete next[errorKey];
       if (key === "degree") {
-        delete next.department;
-        delete next.semester;
+        delete next["details.institution.department"];
+        delete next["details.institution.semester"];
       }
       return next;
     });
@@ -530,6 +528,11 @@ export function ReportDetailsPage() {
     }));
 
     markUnsaved();
+    setFieldErrors((current) => {
+      const next = { ...current };
+      delete next[`details.students.${index}.${key}`];
+      return next;
+    });
   };
 
   const addStudent = () => {
@@ -597,7 +600,7 @@ export function ReportDetailsPage() {
 
     const errors: Record<string, string> = {};
 
-    const semesterLimit = DEGREE_SEMESTER_COUNT[form.degree] ?? 8;
+    const semesterLimit = DEGREE_SEMESTER_COUNT[normalizeDegree(form.degree)] ?? 8;
 
     if (form.semester.trim()) {
       const semester = Number(form.semester);
@@ -612,20 +615,60 @@ export function ReportDetailsPage() {
       }
     }
 
-    if (form.university.trim() === "Other") {
+    if (form.university.trim().toLowerCase() === "other") {
       errors["details.institution.university"] =
         "Enter the custom university name.";
     }
 
-    if (form.degree.trim() === "Other") {
+    if (form.degree.trim().toLowerCase() === "other") {
       errors["details.institution.degree"] =
         "Enter the custom degree name.";
     }
 
-    if (form.department.trim() === "Other") {
+    if (form.department.trim().toLowerCase() === "other") {
       errors["details.institution.department"] =
         "Enter the custom department name.";
     }
+    const containsLetter = (value: string) => /\p{L}/u.test(value);
+    const validPersonName = (value: string) =>
+      /^[\p{L}\s.'-]+$/u.test(value.trim()) &&
+      containsLetter(value.trim());
+
+    for (const field of ["college", "university", "degree", "department"] as const) {
+      const value = form[field].trim();
+      if (value && !containsLetter(value)) {
+        errors[`details.institution.${field}`] =
+          "Enter a valid name containing at least one letter.";
+      }
+    }
+
+    const staffNames = [
+      ["guide_name", "details.guide.name", "Guide name"],
+      ["hod_name", "details.hod.name", "HOD name"],
+      ["principal_name", "details.principal.name", "Principal name"],
+    ] as const;
+
+    for (const [formKey, errorKey, label] of staffNames) {
+      const value = form[formKey].trim();
+      if (value && !validPersonName(value)) {
+        errors[errorKey] = `${label} must contain letters only.`;
+      }
+    }
+
+    form.students.forEach((student, index) => {
+      const name = student.name.trim();
+      const usn = student.usn.trim();
+      if (!name && !usn) return;
+
+      if (!name || !validPersonName(name)) {
+        errors[`details.students.${index}.name`] = "Enter a valid student name.";
+      }
+      if (!usn || !/^[a-z0-9]+$/i.test(usn)) {
+        errors[`details.students.${index}.usn`] =
+          "Enter a valid USN using letters and numbers only.";
+      }
+    });
+
     const academicYear = form.academic_year.trim();
     const yearMatch = academicYear.match(/^(\d{4})-(\d{2})$/);
 
@@ -880,7 +923,7 @@ export function ReportDetailsPage() {
           <SelectField
             label="Semester"
             value={form.semester}
-            options={Array.from({ length: DEGREE_SEMESTER_COUNT[form.degree] ?? 8 }, (_, index) => String(index + 1))}
+            options={Array.from({ length: DEGREE_SEMESTER_COUNT[normalizeDegree(form.degree)] ?? 8 }, (_, index) => String(index + 1))}
             onChange={(v) => updateField("semester", v)}
             error={fieldErrors["details.institution.semester"]}
             placeholder="Select semester"
@@ -922,6 +965,7 @@ export function ReportDetailsPage() {
                 onChange={(value) =>
                   updateStudent(index, "name", value)
                 }
+                error={fieldErrors[`details.students.${index}.name`]}
               />
 
               <Field
@@ -931,6 +975,7 @@ export function ReportDetailsPage() {
                   updateStudent(index, "usn", value)
                 }
                 placeholder="Enter USN exactly as issued"
+                error={fieldErrors[`details.students.${index}.usn`]}
               />
 
               <div className="flex items-end">
@@ -958,6 +1003,7 @@ export function ReportDetailsPage() {
             label="Guide name"
             value={form.guide_name}
             onChange={(v) => updateField("guide_name", v)}
+            error={fieldErrors["details.guide.name"]}
           />
 
           <Field
@@ -972,6 +1018,7 @@ export function ReportDetailsPage() {
             label="Head of Department (HOD)"
             value={form.hod_name}
             onChange={(v) => updateField("hod_name", v)}
+            error={fieldErrors["details.hod.name"]}
           />
 
           <Field
@@ -980,6 +1027,7 @@ export function ReportDetailsPage() {
             onChange={(v) =>
               updateField("principal_name", v)
             }
+            error={fieldErrors["details.principal.name"]}
           />
         </div>
       </section>

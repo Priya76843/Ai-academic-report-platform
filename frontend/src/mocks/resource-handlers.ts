@@ -530,12 +530,13 @@ export const resourceHandlers = [
         ? (details.institution as JsonObject)
         : undefined;
 
+    const incomingDetails = details as Project["details"] | undefined;
     if (institution) {
       for (const field of ["university", "degree", "department"] as const) {
         const value = institution[field];
 
         if (
-          value !== undefined &&
+          value !== undefined && value !== null &&
           (typeof value !== "string" ||
             !value.trim() ||
             value.trim().toLowerCase() === "other")
@@ -552,7 +553,7 @@ export const resourceHandlers = [
           : null;
 
       if (
-        academicYear !== undefined &&
+        academicYear !== undefined && academicYear !== null &&
         (!yearMatch ||
           Number(yearMatch[2]) !== (Number(yearMatch[1]) + 1) % 100)
       ) {
@@ -579,16 +580,89 @@ export const resourceHandlers = [
         MSc: 4,
       };
 
-      const semesterLimit = semesterLimits[degree] ?? 8;
+      const normalizedDegree = degree.toLowerCase().replace(/[^a-z]/g, "");
+      const degreeAliases: Record<string, string> = {
+        bachelorofscience: "BSc", bsc: "BSc",
+        bacheloroftechnology: "BTech", btech: "BTech",
+        bachelorofcomputerapplications: "BCA", bca: "BCA",
+        bachelorofbusinessadministration: "BBA", bba: "BBA",
+        bachelorofarts: "BA", ba: "BA",
+        masterofarts: "MA", ma: "MA",
+        masterofcomputerapplications: "MCA", mca: "MCA",
+        masterofbusinessadministration: "MBA", mba: "MBA",
+        masteroftechnology: "MTech", mtech: "MTech",
+        masterofscience: "MSc", msc: "MSc",
+      };
+      const semesterLimit =
+        semesterLimits[degreeAliases[normalizedDegree] ?? degree] ?? 8;
 
       if (
-        semester !== undefined &&
+        semester !== undefined && semester !== null &&
         (!Number.isInteger(semester) ||
           Number(semester) < 1 ||
           Number(semester) > semesterLimit)
       ) {
         fields["details.institution.semester"] =
           `Semester must be a whole number between 1 and ${semesterLimit} for this degree.`;
+      }
+    }
+    const containsLetter = (value: string) => /\p{L}/u.test(value);
+    const validPersonName = (value: string) =>
+      /^[\p{L}\s.'-]+$/u.test(value.trim()) &&
+      containsLetter(value.trim());
+
+    if (institution) {
+      for (const field of ["college", "university", "degree", "department"] as const) {
+        const value = institution[field];
+        if (
+          typeof value === "string" &&
+          value.trim() &&
+          !containsLetter(value.trim())
+        ) {
+          fields[`details.institution.${field}`] =
+            "Enter a valid name containing at least one letter.";
+        }
+      }
+    }
+
+    if (incomingDetails?.students !== undefined) {
+      if (!Array.isArray(incomingDetails.students)) {
+        fields["details.students"] = "Enter a valid students list.";
+      } else {
+        incomingDetails.students.forEach((student, index) => {
+          const name = student?.name;
+          const usn = student?.usn;
+          const cleanName = typeof name === "string" ? name.trim() : "";
+          const cleanUsn = typeof usn === "string" ? usn.trim() : "";
+
+          if (!cleanName && !cleanUsn) return;
+
+          if (!cleanName || !validPersonName(cleanName)) {
+            fields[`details.students.${index}.name`] =
+              "Enter a valid student name.";
+          }
+          if (!cleanUsn || !/^[a-z0-9]+$/i.test(cleanUsn)) {
+            fields[`details.students.${index}.usn`] =
+              "Enter a valid USN using letters and numbers only.";
+          }
+        });
+      }
+    }
+
+    for (const [section, label] of [
+      ["guide", "Guide"],
+      ["hod", "HOD"],
+      ["principal", "Principal"],
+    ] as const) {
+      const name = incomingDetails?.[section]?.name;
+      if (
+        name !== undefined &&
+        name !== null &&
+        name !== "" &&
+        (typeof name !== "string" || !validPersonName(name))
+      ) {
+        fields[`details.${section}.name`] =
+          `${label} name must be valid.`;
       }
     }
     if (Object.keys(fields).length) {
@@ -612,10 +686,45 @@ export const resourceHandlers = [
       ...(body.citation_style === "IEEE" || body.citation_style === "APA"
         ? { citation_style: body.citation_style }
         : {}),
-      ...(body.details &&
-      typeof body.details === "object" &&
-      !Array.isArray(body.details)
-        ? { details: body.details as Project["details"] }
+      ...(incomingDetails
+        ? {
+            details: {
+              ...current.details,
+              ...incomingDetails,
+              ...(incomingDetails.institution
+                ? {
+                    institution: {
+                      ...current.details.institution,
+                      ...incomingDetails.institution,
+                    },
+                  }
+                : {}),
+              ...(incomingDetails.guide
+                ? {
+                    guide: {
+                      ...current.details.guide,
+                      ...incomingDetails.guide,
+                    },
+                  }
+                : {}),
+              ...(incomingDetails.hod
+                ? {
+                    hod: {
+                      ...current.details.hod,
+                      ...incomingDetails.hod,
+                    },
+                  }
+                : {}),
+              ...(incomingDetails.principal
+                ? {
+                    principal: {
+                      ...current.details.principal,
+                      ...incomingDetails.principal,
+                    },
+                  }
+                : {}),
+            },
+          }
         : {}),
       updated_at: timestamp(),
     };
@@ -761,11 +870,17 @@ export const resourceHandlers = [
             ["PAPER", "PAPER_LINK"].includes(source.source_type) &&
             source.status === "READY",
         ).length,
-        can_continue_to_plan: items.some(
-          (source) =>
-            source.source_type === "COLLEGE_FORMAT" &&
-            source.status === "READY",
-        ),
+        can_continue_to_plan:
+          items.some(
+            (source) =>
+              source.source_type === "COLLEGE_FORMAT" &&
+              source.status === "READY",
+          ) &&
+          items.some(
+            (source) =>
+              ["PAPER", "PAPER_LINK"].includes(source.source_type) &&
+              source.status === "READY",
+          ),
       },
     });
   }),
@@ -782,7 +897,6 @@ http.post("/api/v1/projects/:id/sources", async ({ params, request }) => {
   const allowed: SourceType[] = [
     "PAPER",
     "PAPER_LINK",
-    "COLLEGE_FORMAT",
   ];
 
   const sourceType = body.source_type as SourceType;
@@ -813,53 +927,6 @@ http.post("/api/v1/projects/:id/sources", async ({ params, request }) => {
       "SOURCE_TOO_LARGE",
       "PDF must be greater than 0 bytes and no larger than 25 MB.",
     );
-  }
-
-  if (sourceType === "COLLEGE_FORMAT") {
-    const filename =
-      typeof body.filename === "string"
-        ? body.filename.toLowerCase()
-        : "";
-
-    const validExtension =
-      filename.endsWith(".pdf") || filename.endsWith(".docx");
-
-    if (!validExtension) {
-      return error(
-        422,
-        "VALIDATION_ERROR",
-        "College template must be a PDF or DOCX file.",
-        {
-          filename: "Choose a PDF or DOCX file.",
-        },
-      );
-    }
-
-    if (
-      typeof body.size_bytes !== "number" ||
-      body.size_bytes <= 0 ||
-      body.size_bytes > 25 * 1024 * 1024
-    ) {
-      return error(
-        422,
-        "SOURCE_TOO_LARGE",
-        "College template must be greater than 0 bytes and no larger than 25 MB.",
-      );
-    }
-
-    const existingFormat = projectSources(projectId).some(
-      (source) =>
-        source.source_type === "COLLEGE_FORMAT" &&
-        source.status !== "FAILED",
-    );
-
-    if (existingFormat) {
-      return error(
-        409,
-        "FORMAT_ALREADY_SELECTED",
-        "Remove the current college format before uploading another.",
-      );
-    }
   }
 
   const sourceId = crypto.randomUUID();
@@ -913,9 +980,7 @@ http.post("/api/v1/projects/:id/sources", async ({ params, request }) => {
         source.source_type === "PAPER" ||
         source.source_type === "PAPER_LINK"
           ? "ingest_pdf"
-          : source.source_type === "COLLEGE_FORMAT"
-            ? "parse_template"
-            : source.source_type === "SOURCE_CODE"
+           : source.source_type === "SOURCE_CODE"
               ? "analyze_code"
               : "analyze_screenshot";
 
@@ -1039,7 +1104,7 @@ http.post("/api/v1/projects/:id/sources", async ({ params, request }) => {
       );
 
       if (!template) {
-        return error(422, "VALIDATION_ERROR", "Unknown template.");
+        return error(422, "TEMPLATE_NOT_FOUND", "Unknown template.");
       }
 
       if (
@@ -1051,7 +1116,7 @@ http.post("/api/v1/projects/:id/sources", async ({ params, request }) => {
       ) {
         return error(
           409,
-          "FORMAT_ALREADY_SELECTED",
+          "TEMPLATE_ALREADY_SELECTED",
           "A ready format already exists.",
         );
       }

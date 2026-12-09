@@ -66,20 +66,19 @@ export interface User {
 
 export interface ProjectDetails {
   institution?: {
-    college?: string;
-    university?: string;
-    department?: string;
-    degree?: string;
-    academic_year?: string;
-    semester?: number;
+    college?: string | null;
+    university?: string | null;
+    department?: string | null;
+    degree?: string | null;
+    academic_year?: string | null;
+    semester?: number | null;
   };
   students?: { name: string; usn: string }[];
-  guide?: { name: string; designation?: string };
-  hod?: { name: string };
-  principal?: { name: string };
-  instructions?: string;
+  guide?: { name: string | null; designation?: string | null };
+  hod?: { name: string | null };
+  principal?: { name: string | null };
+  instructions?: string | null;
 }
-
 export interface Project {
   id: string;
   report_type: ReportType;

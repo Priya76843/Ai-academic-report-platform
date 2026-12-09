@@ -271,6 +271,48 @@ describe("ReportDetailsPage", () => {
     ).toBeInTheDocument();
   });
 
+  it("clears a university server validation error when the field changes", async () => {
+    server.use(
+      http.patch("/api/v1/projects/:id", () =>
+        HttpResponse.json(
+          {
+            error: {
+              code: "VALIDATION_ERROR",
+              message: "Please check the report details.",
+              details: {
+                fields: {
+                  "details.institution.university":
+                    "Enter a valid university value.",
+                },
+              },
+            },
+            request_id: "test-request",
+          },
+          { status: 422 },
+        ),
+      ),
+    );
+
+    renderPage();
+
+    const universitySelect = await screen.findByLabelText("University");
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(
+      await screen.findByText("Enter a valid university value."),
+    ).toBeInTheDocument();
+
+    fireEvent.change(universitySelect, {
+      target: { value: "Karnatak University, Dharwad" },
+    });
+
+    await waitFor(() => {
+      expect(
+        screen.queryByText("Enter a valid university value."),
+      ).not.toBeInTheDocument();
+    });
+  });
   it("uses fallback required details when the plan is not available", async () => {
     mockState.setProjects([
       {
@@ -611,5 +653,77 @@ describe("ReportDetailsPage", () => {
         (option) => option.value,
       ),
     ).toEqual(["", "1", "2", "3", "4", "5", "6"]);
+  });
+
+  it("validates student names and USNs before saving", async () => {
+    renderPage();
+
+    await screen.findByDisplayValue("Priya Hegde");
+
+    fireEvent.change(screen.getByLabelText("Student 1 name"), {
+      target: { value: "123" },
+    });
+    fireEvent.change(screen.getAllByLabelText("USN")[0], {
+      target: { value: "ABC-123" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(
+      await screen.findByText("Enter a valid student name."),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        "Enter a valid USN using letters and numbers only.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("validates optional staff names when they are entered", async () => {
+    renderPage();
+
+    await screen.findByDisplayValue("Prof. Radhika Amashi");
+
+    fireEvent.change(screen.getByLabelText("Guide name"), {
+      target: { value: "123" },
+    });
+    fireEvent.change(screen.getByDisplayValue("HOD Name"), {
+      target: { value: "456" },
+    });
+    fireEvent.change(screen.getByDisplayValue("Principal Name"), {
+      target: { value: "789" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(
+      await screen.findByText("Guide name must contain letters only."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("HOD name must contain letters only."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Principal name must contain letters only."),
+    ).toBeInTheDocument();
+  });
+
+  it("rejects institution names containing only numbers", async () => {
+    renderPage();
+
+    await screen.findByDisplayValue(
+      "SDM College of Engineering and Technology",
+    );
+
+    fireEvent.change(screen.getByLabelText("College name"), {
+      target: { value: "12345" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(
+      await screen.findByText(
+        "Enter a valid name containing at least one letter.",
+      ),
+    ).toBeInTheDocument();
   });
 });

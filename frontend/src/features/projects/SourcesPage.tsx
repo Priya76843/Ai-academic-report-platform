@@ -93,16 +93,7 @@ export function SourcesPage() {
   const [progress, setProgress] = useState(0);
   const [uploading, setUploading] = useState(false);
 
-  // College-format upload controls are separate from paper uploads.
-  const collegeTemplateInput = useRef<HTMLInputElement>(null);
-  const collegeTemplateXhrRef = useRef<XMLHttpRequest | null>(null);
-
-  const [collegeTemplateProgress, setCollegeTemplateProgress] =
-    useState(0);
-  const [collegeTemplateUploading, setCollegeTemplateUploading] =
-    useState(false);
-
-  const [message, setMessage] = useState("");
+    const [message, setMessage] = useState("");
   const [jobIds, setJobIds] = useState<TrackedJob[]>([]);
 
   const sourcesQuery = useQuery({
@@ -315,142 +306,6 @@ export function SourcesPage() {
   };
 
   // ----------------------------------------------------------
-  // College-format PDF/DOCX upload.
-  // ----------------------------------------------------------
-
-  const uploadCollegeTemplate = async (file?: File) => {
-    if (!file || !projectId) return;
-
-    setMessage("");
-
-    const lowerName = file.name.toLowerCase();
-    const isPdf = lowerName.endsWith(".pdf");
-    const isDocx = lowerName.endsWith(".docx");
-
-    if (!isPdf && !isDocx) {
-      setMessage("Please select a PDF or DOCX college template.");
-      return;
-    }
-
-    if (file.size <= 0 || file.size > 25 * 1024 * 1024) {
-      setMessage(
-        "The college template must be greater than 0 bytes and no larger than 25 MB.",
-      );
-      return;
-    }
-
-    if (collegeFormat) {
-      setMessage(
-        "Remove the current college format before uploading a replacement.",
-      );
-      return;
-    }
-
-    setCollegeTemplateUploading(true);
-    setCollegeTemplateProgress(0);
-
-    try {
-      const mimeType = isPdf
-        ? "application/pdf"
-        : "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-
-      const result = await api<UploadResponse>(
-        `/projects/${projectId}/sources`,
-        {
-          method: "POST",
-          body: {
-            source_type: "COLLEGE_FORMAT",
-            filename: file.name,
-            mime_type: mimeType,
-            size_bytes: file.size,
-          },
-        },
-      );
-
-      if (!result.upload) {
-        throw new Error("The server did not provide an upload URL.");
-      }
-
-      await new Promise<void>((resolve, reject) => {
-        const xhr = new XMLHttpRequest();
-        collegeTemplateXhrRef.current = xhr;
-
-        xhr.open(result.upload!.method, result.upload!.url);
-
-        Object.entries(result.upload!.headers).forEach(
-          ([key, value]) => {
-            xhr.setRequestHeader(key, value);
-          },
-        );
-
-        xhr.upload.onprogress = (event) => {
-          if (event.lengthComputable) {
-            setCollegeTemplateProgress(
-              Math.round((event.loaded / event.total) * 100),
-            );
-          }
-        };
-
-        xhr.onload = () => {
-          if (xhr.status >= 200 && xhr.status < 300) {
-            resolve();
-          } else {
-            reject(new Error("College template upload failed."));
-          }
-        };
-
-        xhr.onerror = () => {
-          reject(new Error("College template upload failed."));
-        };
-
-        xhr.onabort = () => {
-          reject(new Error("College template upload cancelled."));
-        };
-
-        xhr.send(file);
-      });
-
-      const job = await api<AsyncEnvelope>(
-        `/projects/${projectId}/sources/${result.source.id}/complete`,
-        { method: "POST" },
-      );
-
-      trackJobCreation(job, projectId);
-
-      setJobIds((current) => [
-        ...current.filter((item) => item.jobId !== job.job_id),
-        {
-          sourceId: result.source.id,
-          jobId: job.job_id,
-        },
-      ]);
-
-      await refreshSources();
-      setMessage("College template uploaded. Processing has started.");
-    } catch (error) {
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : "Could not upload college template.",
-      );
-
-      await refreshSources();
-    } finally {
-      collegeTemplateXhrRef.current = null;
-      setCollegeTemplateUploading(false);
-      setCollegeTemplateProgress(0);
-
-      if (collegeTemplateInput.current) {
-        collegeTemplateInput.current.value = "";
-      }
-    }
-  };
-
-  const cancelCollegeTemplateUpload = () => {
-    collegeTemplateXhrRef.current?.abort();
-  };
-
-  // ----------------------------------------------------------
   // Built-in generic academic report format.
   // ----------------------------------------------------------
 
@@ -620,7 +475,7 @@ export function SourcesPage() {
               <button
                 type="button"
                 onClick={() => void deleteSource(collegeFormat.id)}
-                disabled={collegeTemplateUploading}
+
                 className="mt-3 text-sm font-medium text-err hover:underline disabled:opacity-50"
               >
                 Remove current format
@@ -628,59 +483,6 @@ export function SourcesPage() {
             </div>
           ) : (
             <>
-              <label className="mt-4 block text-sm font-medium text-ink">
-                Upload college template
-              </label>
-
-              <input
-                ref={collegeTemplateInput}
-                type="file"
-                accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                disabled={collegeTemplateUploading}
-                className="mt-2 block w-full text-sm text-ink-2 file:mr-3 file:rounded-lg file:border-0 file:bg-surface-2 file:px-3 file:py-2 file:font-medium"
-                onChange={(event) =>
-                  void uploadCollegeTemplate(event.target.files?.[0])
-                }
-              />
-
-              <p className="mt-2 text-xs text-ink-3">
-                Accepted formats: PDF or DOCX · Maximum size: 25 MB
-              </p>
-
-              {collegeTemplateUploading && (
-                <div className="mt-4 space-y-2">
-                  <div
-                    role="progressbar"
-                    aria-label="College template upload progress"
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={collegeTemplateProgress}
-                    className="h-2 overflow-hidden rounded-full bg-surface-2"
-                  >
-                    <div
-                      className="h-full rounded-full bg-accent transition-all"
-                      style={{
-                        width: `${collegeTemplateProgress}%`,
-                      }}
-                    />
-                  </div>
-
-                  <div className="flex items-center justify-between text-xs text-ink-2">
-                    <span>
-                      Uploading: {collegeTemplateProgress}%
-                    </span>
-
-                    <button
-                      type="button"
-                      onClick={cancelCollegeTemplateUpload}
-                      className="font-semibold text-err"
-                    >
-                      Cancel upload
-                    </button>
-                  </div>
-                </div>
-              )}
-
               <div className="my-5 border-t border-line" />
 
               <h3 className="font-medium text-ink">
@@ -696,7 +498,7 @@ export function SourcesPage() {
 
               <button
                 type="button"
-                disabled={collegeTemplateUploading}
+
                 onClick={() => void selectTemplate()}
                 className="mt-3 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
               >
@@ -947,8 +749,10 @@ export function SourcesPage() {
       <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
         <div className="text-sm text-ink-2">
           {readiness?.format_ready
-            ? "College format is ready."
-            : "Choose a college template or select the generic format to continue."}
+            ? readiness.paper_ready_count > 0
+              ? "College format is ready."
+              : "College format is ready. Add at least one ready research paper to continue."
+            : "Select the generic format to continue."}
 
           <p className="text-xs text-ink-3">
             {readiness?.paper_ready_count ?? paperCount} usable research
